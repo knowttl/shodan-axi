@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { verifyArtiumPackage } from './artium-package-fixture.ts'
+import { verifyArtiumPackage } from '../artium-package-fixture.ts'
 
 test('hosted sessions, radar and scan collection use the pinned packaged worker', { timeout: 180000 }, async () => {
   const root = process.env.ARTIUM_FIXTURE_ROOT

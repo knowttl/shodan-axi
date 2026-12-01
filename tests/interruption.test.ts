@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { installPackedCli } from './packed-cli.ts'
 import type { ChildProcessByStdio } from 'node:child_process'
 import type { Readable } from 'node:stream'
 
@@ -13,8 +14,7 @@ test('interrupted profile update preserves the previous profile and removes its 
   let child: ChildProcessByStdio<null, Readable, Readable> | undefined
   let socket: WebSocket | undefined
   try {
-    const packed = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', root, '--json'], { encoding: 'utf8' }))
-    execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', '--prefix', root, join(root, packed[0].filename)], { stdio: 'ignore' })
+    await installPackedCli(root)
     const packageRoot = join(root, 'node_modules', '@knowttl', 'shodan-axi')
     const source = await readFile(join(packageRoot, 'dist/private-file.js'), 'utf8')
     const line = source.split('\n').findIndex(value => value.includes('await file.sync()'))

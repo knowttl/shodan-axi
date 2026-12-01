@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:https'
-import { cp, mkdtemp, readFile, rm, writeFile, chmod, symlink, mkdir } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile, chmod, symlink, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { installPackedCli } from './packed-cli.ts'
 import { createTestTls } from './tls-fixture.ts'
 import type { AddressInfo } from 'node:net'
 
 test('packaged account reads use the selected secret and preserve values', async () => {
   const root = await mkdtemp(join(tmpdir(), 'shodan-test-'))
-  const tarball = execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', root, '--json'], { encoding: 'utf8' })
-  const packageDetails = JSON.parse(tarball)[0]
-  const packageFile = join(root, packageDetails.filename)
-  await cp(new URL('../node_modules/', import.meta.url), join(root, 'node_modules'), { recursive: true })
-  execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', '--prefix', root, packageFile], { stdio: 'ignore' })
+  const packageDetails = await installPackedCli(root)
   const executable = join(root, 'node_modules', '.bin', 'shodan-axi')
   const { keyFile, certFile } = await createTestTls(root, 'IP:127.0.0.1')
   const calls: { path: string; key: string | null }[] = []
