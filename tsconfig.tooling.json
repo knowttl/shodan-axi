@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["tests/*.ts", "scripts/*.ts", "eslint.config.ts"]
+  "include": ["tests/*.ts", "tests/artium/*.ts", "scripts/*.ts", "eslint.config.ts"]
 }

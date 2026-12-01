@@ -1,9 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:https'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { installPackedCli } from './packed-cli.ts'
 import { createTestTls } from './tls-fixture.ts'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { AddressInfo } from 'node:net'
@@ -42,8 +43,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
   const root = await mkdtemp(join(tmpdir(), 'shodan-investigation-'))
   let server: ReturnType<typeof createServer> | undefined
   try {
-    const packed = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', root, '--json'], { encoding: 'utf8' }))
-    execFileSync('npm', ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', '--prefix', root, join(root, packed[0].filename)], { stdio: 'ignore' })
+    await installPackedCli(root)
     const executable = join(root, 'node_modules', '.bin', 'shodan-axi')
     const { keyFile, certFile } = await createTestTls(root, 'IP:127.0.0.1')
     const calls: VendorCall[] = []

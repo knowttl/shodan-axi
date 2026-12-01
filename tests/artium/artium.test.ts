@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { verifyArtiumPackage } from './artium-package-fixture.ts'
-import { createTestTls } from './tls-fixture.ts'
+import { verifyArtiumPackage } from '../artium-package-fixture.ts'
+import { createTestTls } from '../tls-fixture.ts'
 
 test('hosted reads use the pinned package against an isolated fake service', { timeout: 180000 }, async () => {
   const root = process.env.ARTIUM_FIXTURE_ROOT
@@ -21,7 +21,7 @@ test('hosted reads use the pinned package against an isolated fake service', { t
     const installedPackage = '/tools/node_modules/@knowttl/shodan-axi'
     const containerManifest = { ...manifest, installedPackage, toolExecutable: `${installedPackage}/bin/shodan-axi.js`,
       serverModule: '/artium/dist/src/server/app.js', clientExecutable: '/artium/dist/cli/artium-axi.mjs' }
-    const source = fileURLToPath(new URL('../', import.meta.url))
+    const source = fileURLToPath(new URL('../../', import.meta.url))
     execFileSync('docker', ['run', '--rm', '--pull', 'never', '--network', 'none', '--user', '65534:65534',
       '--mount', `type=bind,src=${source},dst=/source,readonly`, '--mount', `type=bind,src=${root},dst=/artium,readonly`,
       '--mount', `type=bind,src=${dirname(dirname(manifest.installedPackage))},dst=/tools/node_modules,readonly`,

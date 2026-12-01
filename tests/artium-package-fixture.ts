@@ -18,7 +18,7 @@ async function files(directory: string, prefix = ''): Promise<string[]> {
 }
 
 export async function verifyArtiumPackage(fixtureRoot: string | undefined, manifestPath: string | undefined, temporary: string) {
-  assert.ok(fixtureRoot && isAbsolute(fixtureRoot) && manifestPath && isAbsolute(manifestPath), 'Set absolute Artium fixture root and manifest paths')
+  assert.ok(fixtureRoot && isAbsolute(fixtureRoot) && manifestPath && isAbsolute(manifestPath), 'Set absolute ARTIUM_FIXTURE_ROOT and ARTIUM_FIXTURE_MANIFEST paths')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   for (const key of ['tarball', 'installedPackage', 'serverModule', 'clientExecutable', 'toolExecutable']) {
     assert.ok(isAbsolute(manifest[key]), `Manifest requires an absolute ${key}`)

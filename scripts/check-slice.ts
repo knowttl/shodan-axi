@@ -28,38 +28,38 @@ for (const path of paths) {
   const dependencyId = id === 'B6.1' && options.has('--with-dependencies') ? 'B5.2' : id
   if (id === 'B6.1' && path === 'native') tests.push('tests/setup.test.ts')
   if (id === 'B1.1' || options.has('--with-dependencies')) tests.push(...(path === 'native'
-    ? ['tests/account.test.ts', 'tests/credentials.test.ts', 'tests/private-file.test.ts', 'tests/interruption.test.ts', 'tests/hosted-reads.test.ts'] : ['tests/artium.test.ts']))
+    ? ['tests/account.test.ts', 'tests/credentials.test.ts', 'tests/private-file.test.ts', 'tests/interruption.test.ts', 'tests/hosted-reads.test.ts'] : ['tests/artium/artium.test.ts']))
   if (id === 'B2.1' || (['B2.2', 'B3.1', 'B3.2', 'B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    const test = path === 'native' ? 'tests/investigation.test.ts' : 'tests/artium.test.ts'
+    const test = path === 'native' ? 'tests/investigation.test.ts' : 'tests/artium/artium.test.ts'
     if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B2.2' || (['B3.1', 'B3.2', 'B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    const test = path === 'native' ? 'tests/history.test.ts' : 'tests/artium.test.ts'
+    const test = path === 'native' ? 'tests/history.test.ts' : 'tests/artium/artium.test.ts'
     if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B3.1' || (['B3.2', 'B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/monitor-read.test.ts', 'tests/monitor-write.test.ts', 'tests/tls.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/monitor-read.test.ts', 'tests/monitor-write.test.ts', 'tests/tls.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B3.2' || (['B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/organization.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/organization.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B3.3' || (['B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/scan.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/scan.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B3.4' || (['B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/geonet.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/geonet.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B4.1' || (['B4.2', 'B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/evidence.test.ts', 'tests/alert-evidence.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/evidence.test.ts', 'tests/alert-evidence.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B4.2' || (['B5.1', 'B5.2'].includes(dependencyId) && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/bulk.test.ts', 'tests/bulk-transfer.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/bulk.test.ts', 'tests/bulk-transfer.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B5.1' || (dependencyId === 'B5.2' && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/stream.test.ts'] : ['tests/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/stream.test.ts'] : ['tests/artium/artium.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (id === 'B5.2' || (id === 'B6.1' && options.has('--with-dependencies'))) {
-    for (const test of path === 'native' ? ['tests/radar.test.ts', 'tests/hosted-worker.test.ts', 'tests/scan-collect.test.ts'] : ['tests/artium-b5-2.test.ts']) if (!tests.includes(test)) tests.push(test)
+    for (const test of path === 'native' ? ['tests/radar.test.ts', 'tests/hosted-worker.test.ts', 'tests/scan-collect.test.ts'] : ['tests/artium/artium-b5-2.test.ts']) if (!tests.includes(test)) tests.push(test)
   }
   if (!tests.length || tests.some(file => !existsSync(file)) || (path === 'artium' && (!process.env.ARTIUM_FIXTURE_ROOT || !process.env.ARTIUM_FIXTURE_MANIFEST))) {
     console.error(`${path}: pending`)
