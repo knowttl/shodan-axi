@@ -3,6 +3,7 @@ auto_fix:
   review: 2
   test: 2
 review:
+  max_fix_rounds: 2
   path_instructions:
     - path: "**"
       instructions: |
