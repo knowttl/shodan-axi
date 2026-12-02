@@ -316,32 +316,34 @@ test('contradictory readback fails the final action too', { timeout: 30000 }, as
   })
 })
 
-test('each supported mutation dispatches exactly its selected request', { timeout: 30000 }, async () => {
-  await withInvestigation(async ({ root, run, calls }) => {
-    const createBody = join(root, 'notifier-create.json'); const updateBody = join(root, 'notifier-update.json')
-    await writeFile(createBody, JSON.stringify({ provider: 'email {EU}', description: 'Synthetic', args: { to: 'hidden@example.test' } }), { mode: 0o600 })
-    await writeFile(updateBody, JSON.stringify({ args: { to: 'new@example.test' } }), { mode: 0o600 })
-    const cases = [
-      ['OP-013', ['alert', 'create', 'Production {EU}', '192.0.2.9'], 'POST', '/shodan/alert'],
-      ['OP-016', ['alert', 'update', 'alert-a', '192.0.2.0/25'], 'POST', '/shodan/alert/alert-a'],
-      ['OP-019', ['alert', 'enable', 'alert-a', 'any'], 'PUT', '/shodan/alert/alert-a/trigger/any'],
-      ['OP-020', ['alert', 'disable', 'alert-a', 'any'], 'DELETE', '/shodan/alert/alert-a/trigger/any'],
-      ['OP-021', ['alert', 'ignore', 'alert-a', 'any', '192.0.2.7:443'], 'PUT', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443'],
-      ['OP-022', ['alert', 'unignore', 'alert-a', 'any', '192.0.2.7:443'], 'DELETE', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443'],
-      ['OP-070', ['alert', 'ignore', 'alert-a', 'any', '192.0.2.7:443', '--vulns', 'CVE-2020-0001'], 'PUT', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443/CVE-2020-0001'],
-      ['OP-023', ['alert', 'notifier', 'add', 'alert-a', 'notifier-a'], 'PUT', '/shodan/alert/alert-a/notifier/notifier-a'],
-      ['OP-024', ['alert', 'notifier', 'remove', 'alert-a', 'notifier-a'], 'DELETE', '/shodan/alert/alert-a/notifier/notifier-a'],
-      ['OP-027', ['notifier', 'create', '--body-file', createBody], 'POST', '/notifier'],
-      ['OP-030', ['notifier', 'update', 'notifier-a', '--body-file', updateBody], 'PUT', '/notifier/notifier-a'],
-      ['OP-028', ['notifier', 'remove', 'notifier-a'], 'DELETE', '/notifier/notifier-a'],
-      ['OP-015', ['alert', 'remove', 'alert-a'], 'DELETE', '/shodan/alert/alert-a'],
-    ] satisfies [unknown, ...unknown[]][]
-    for (const [operation, args, method, path] of cases) {
+type Bodies = { createBody: string; updateBody: string }
+
+for (const [operation, args, method, path] of [
+  ['OP-013', () => ['alert', 'create', 'Production {EU}', '192.0.2.9'], 'POST', '/shodan/alert'],
+  ['OP-016', () => ['alert', 'update', 'alert-a', '192.0.2.0/25'], 'POST', '/shodan/alert/alert-a'],
+  ['OP-019', () => ['alert', 'enable', 'alert-a', 'any'], 'PUT', '/shodan/alert/alert-a/trigger/any'],
+  ['OP-020', () => ['alert', 'disable', 'alert-a', 'any'], 'DELETE', '/shodan/alert/alert-a/trigger/any'],
+  ['OP-021', () => ['alert', 'ignore', 'alert-a', 'any', '192.0.2.7:443'], 'PUT', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443'],
+  ['OP-022', () => ['alert', 'unignore', 'alert-a', 'any', '192.0.2.7:443'], 'DELETE', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443'],
+  ['OP-070', () => ['alert', 'ignore', 'alert-a', 'any', '192.0.2.7:443', '--vulns', 'CVE-2020-0001'], 'PUT', '/shodan/alert/alert-a/trigger/any/ignore/192.0.2.7%3A443/CVE-2020-0001'],
+  ['OP-023', () => ['alert', 'notifier', 'add', 'alert-a', 'notifier-a'], 'PUT', '/shodan/alert/alert-a/notifier/notifier-a'],
+  ['OP-024', () => ['alert', 'notifier', 'remove', 'alert-a', 'notifier-a'], 'DELETE', '/shodan/alert/alert-a/notifier/notifier-a'],
+  ['OP-027', ({ createBody }: Bodies) => ['notifier', 'create', '--body-file', createBody], 'POST', '/notifier'],
+  ['OP-030', ({ updateBody }: Bodies) => ['notifier', 'update', 'notifier-a', '--body-file', updateBody], 'PUT', '/notifier/notifier-a'],
+  ['OP-028', () => ['notifier', 'remove', 'notifier-a'], 'DELETE', '/notifier/notifier-a'],
+  ['OP-015', () => ['alert', 'remove', 'alert-a'], 'DELETE', '/shodan/alert/alert-a'],
+] satisfies [string, (bodies: Bodies) => string[], string, string][]) {
+  test(`${operation} dispatches exactly its selected request`, { timeout: 30000 }, async () => {
+    await withInvestigation(async ({ root, run, calls }) => {
+      const createBody = join(root, 'notifier-create.json'); const updateBody = join(root, 'notifier-update.json')
+      await writeFile(createBody, JSON.stringify({ provider: 'email {EU}', description: 'Synthetic', args: { to: 'hidden@example.test' } }), { mode: 0o600 })
+      await writeFile(updateBody, JSON.stringify({ args: { to: 'new@example.test' } }), { mode: 0o600 })
+      const selected = args({ createBody, updateBody })
       const options = ['--allow-operation', operation, '--accept-unknown-cost', '--query-credit-budget', '1', '--max-requests', '3']
-      const preview = await run([...args, ...options])
+      const preview = await run([...selected, ...options])
       assert.equal(preview.body.status, 'preview', operation)
       const before = calls.filter(call => call.method !== 'GET').length
-      const result = await run([...args, ...options, '--execute', '--confirm', preview.body.token])
+      const result = await run([...selected, ...options, '--execute', '--confirm', preview.body.token])
       assert.equal(result.body.status, 'completed', operation)
       assert.equal(result.body.steps[0].status, ['OP-021', 'OP-022', 'OP-070', 'OP-030'].includes(operation) ? 'acknowledged-unverified' : 'verified', operation)
       const writes = calls.filter(call => call.method !== 'GET')
@@ -349,6 +351,6 @@ test('each supported mutation dispatches exactly its selected request', { timeou
       assert.equal(writes.at(-1)!.method, method, operation)
       assert.equal(writes.at(-1)!.path, path, operation)
       assert.doesNotMatch(result.stdout + preview.stdout, /hidden@example|new@example/)
-    }
+    })
   })
-})
+}

@@ -77,24 +77,25 @@ test('stream confirmation binds the requested field selection', { timeout: 30000
   })
 })
 
-test('every stream execution exit reports its approved bounds and progress', { timeout: 60000 }, async () => {
-  await withInvestigation(async ({ root, run, setMode }) => {
-    const cases = [
-      { mode: 'stream-json', stop: 'upstream-eof', limit: 3, count: 2 },
-      { mode: 'stream-json', stop: 'max-events', count: 2 },
-      { mode: 'stream-json', stop: 'max-bytes', maxBytes: 10, count: 0, bytes: 10 },
-      { mode: 'stream-no-headers', stop: 'max-seconds', timeout: 500, count: 0, bytes: 0 },
-      { mode: 'stream-no-headers', stop: 'idle-timeout', idleTimeout: 500, count: 0, bytes: 0 },
-      { mode: 'stream-wait', stop: 'cancelled', follow: true, count: 1 },
-      { mode: 'stream-denied', stop: 'upstream-error', error: 'UPSTREAM_ERROR', count: 0, bytes: 0 },
-      { mode: 'stream-rate-limited', stop: 'upstream-error', error: 'RATE_LIMITED', count: 0, bytes: 0 },
-      { mode: 'stream-connection-error', stop: 'upstream-error', error: 'UPSTREAM_ERROR', count: 0, bytes: 0 },
-      { mode: 'stream-malformed', stop: 'invalid-response', error: 'INVALID_RESPONSE', count: 0 },
-      { mode: 'stream-json', stop: 'storage-error', error: 'STORAGE_ERROR', follow: true, maxFileBytes: 1, count: 0 },
-    ]
-    for (const item of cases) {
-      setMode(item.mode)
-      for (const follow of item.follow ? [true] : [false, true]) {
+const exitCases = [
+  { mode: 'stream-json', stop: 'upstream-eof', limit: 3, count: 2 },
+  { mode: 'stream-json', stop: 'max-events', count: 2 },
+  { mode: 'stream-json', stop: 'max-bytes', maxBytes: 10, count: 0, bytes: 10 },
+  { mode: 'stream-no-headers', stop: 'max-seconds', timeout: 500, count: 0, bytes: 0 },
+  { mode: 'stream-no-headers', stop: 'idle-timeout', idleTimeout: 500, count: 0, bytes: 0 },
+  { mode: 'stream-wait', stop: 'cancelled', follow: true, count: 1 },
+  { mode: 'stream-denied', stop: 'upstream-error', error: 'UPSTREAM_ERROR', count: 0, bytes: 0 },
+  { mode: 'stream-rate-limited', stop: 'upstream-error', error: 'RATE_LIMITED', count: 0, bytes: 0 },
+  { mode: 'stream-connection-error', stop: 'upstream-error', error: 'UPSTREAM_ERROR', count: 0, bytes: 0 },
+  { mode: 'stream-malformed', stop: 'invalid-response', error: 'INVALID_RESPONSE', count: 0 },
+  { mode: 'stream-json', stop: 'storage-error', error: 'STORAGE_ERROR', follow: true, maxFileBytes: 1, count: 0 },
+]
+
+for (const item of exitCases) {
+  for (const follow of item.follow ? [true] : [false, true]) {
+    test(`stream ${item.stop} exit in ${item.mode} mode${follow ? ' with follow' : ''} reports its approved bounds and progress`, { timeout: 30000 }, async () => {
+      await withInvestigation(async ({ root, run, setMode }) => {
+        setMode(item.mode)
         const bounds = { limit: item.limit ?? 2, maxBytes: item.maxBytes ?? 10000, timeout: item.timeout ?? 5000, idleTimeout: item.idleTimeout ?? 3000 }
         const args = ['stream', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', String(bounds.limit), '--max-bytes', String(bounds.maxBytes), '--timeout', String(bounds.timeout), '--idle-timeout', String(bounds.idleTimeout)]
         if (follow) args.push('--follow', '--datadir', join(root, `${item.mode}-${item.stop}`), '--max-file-bytes', String(item.maxFileBytes ?? 1000), '--retain', '1')
@@ -116,10 +117,10 @@ test('every stream execution exit reports its approved bounds and progress', { t
           assert.equal(typeof result.body.message, 'string')
           assert.equal(typeof result.body.help, 'string')
         }
-      }
-    }
-  })
-})
+      })
+    })
+  }
+}
 
 test('incoming partial records, debug records and SSE keepalives refresh idle deadlines', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run }) => {
@@ -169,10 +170,10 @@ syncBuiltinESMExports();`)
   })
 })
 
-test('each stream selector uses one confirmed connection and preserves framed events', { timeout: 30000 }, async () => {
-  await withInvestigation(async ({ run, calls, setMode }) => {
-    setMode('stream-json')
-    for (const [command, operation, path] of selections) {
+for (const [command, operation, path] of selections) {
+  test(`stream selector ${operation} uses one confirmed connection and preserves framed events`, { timeout: 30000 }, async () => {
+    await withInvestigation(async ({ run, calls, setMode }) => {
+      setMode('stream-json')
       const before = calls.length
       const args = [...command, ...options(operation)]
       const preview = await run(args)
@@ -188,9 +189,9 @@ test('each stream selector uses one confirmed connection and preserves framed ev
       assert.equal(calls.at(-1)!.path, path)
       assert.equal(result.body.events[0].data ?? result.body.events[0].text, 'Café')
       if (command[0] === 'threatnet') assert.equal(result.body.domainSchemaValidated, false)
-    }
+    })
   })
-})
+}
 
 test('SSE framing, incomplete records and malformed records are distinct', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ run, setMode }) => {
@@ -249,12 +250,12 @@ test('follow rejects a symlinked output directory before connecting', { timeout:
   })
 })
 
-test('idle streams stop at the selected idle timeout', { timeout: 30000 }, async () => {
-  await withInvestigation(async ({ root, run, setMode }) => {
-    for (const mode of ['stream-idle', 'stream-no-headers']) {
-      setMode(mode)
-      for (const [command, operation] of [[['stream'], 'OP-046'], [['threatnet', 'events'], 'OP-067']] satisfies [unknown, ...unknown[]][]) {
-        for (const follow of [false, true]) {
+for (const mode of ['stream-idle', 'stream-no-headers']) {
+  for (const [command, operation] of [[['stream'], 'OP-046'], [['threatnet', 'events'], 'OP-067']] satisfies [unknown, ...unknown[]][]) {
+    for (const follow of [false, true]) {
+      test(`${operation} stops at the selected idle timeout in ${mode} mode${follow ? ' with follow' : ''}`, { timeout: 30000 }, async () => {
+        await withInvestigation(async ({ root, run, setMode }) => {
+          setMode(mode)
           const args = [...command, ...options(operation).map(value => value === '3000' ? '500' : value)]
           if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${operation}`), '--max-file-bytes', '1000', '--retain', '1')
           const preview = await run(args)
@@ -263,11 +264,11 @@ test('idle streams stop at the selected idle timeout', { timeout: 30000 }, async
           assert.equal(result.body.stopReason, 'idle-timeout', result.stdout)
           assert.equal(result.body.count, 0)
           assert.equal(result.body.bytes, mode === 'stream-idle' ? 1 : 0)
-        }
-      }
+        })
+      })
     }
-  })
-})
+  }
+}
 
 test('cancelling follow closes the connection after the last complete event', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, setMode }) => {
@@ -322,10 +323,10 @@ test('byte cuts preserve complete events in bounded and follow reads', { timeout
   })
 })
 
-test('invalid input preserves accepted events and loss metadata with a failing exit', { timeout: 30000 }, async () => {
-  await withInvestigation(async ({ root, run, setMode }) => {
-    for (const mode of ['stream-invalid-json', 'stream-invalid-schema', 'stream-invalid-utf8', 'stream-invalid-utf8-eof', 'stream-sse-invalid-json', 'stream-sse-invalid-schema', 'stream-sse-invalid-utf8', 'stream-sse-invalid-utf8-eof']) {
-      for (const follow of [false, true]) {
+for (const mode of ['stream-invalid-json', 'stream-invalid-schema', 'stream-invalid-utf8', 'stream-invalid-utf8-eof', 'stream-sse-invalid-json', 'stream-sse-invalid-schema', 'stream-sse-invalid-utf8', 'stream-sse-invalid-utf8-eof']) {
+  for (const follow of [false, true]) {
+    test(`invalid input in ${mode} mode${follow ? ' with follow' : ''} preserves accepted events and loss metadata with a failing exit`, { timeout: 30000 }, async () => {
+      await withInvestigation(async ({ root, run, setMode }) => {
         setMode(mode)
         const args = ['stream', ...options('OP-046')]
         if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${follow}`), '--max-file-bytes', '1000', '--retain', '1')
@@ -338,10 +339,10 @@ test('invalid input preserves accepted events and loss metadata with a failing e
         assert.equal(result.body.debugDiscarded, 3)
         const event = follow ? JSON.parse(result.stdout.split('\n')[0]!).event : result.body.events[0]
         assert.equal(event.data, 'Café')
-      }
-    }
-  })
-})
+      })
+    })
+  }
+}
 
 test('filesystem failures are reported as storage errors with a failing exit', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, setMode }) => {
