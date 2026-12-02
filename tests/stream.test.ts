@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { describe, test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { withInvestigation } from './investigation-fixture.ts'
 
@@ -91,36 +91,38 @@ const exitCases = [
   { mode: 'stream-json', stop: 'storage-error', error: 'STORAGE_ERROR', follow: true, maxFileBytes: 1, count: 0 },
 ]
 
-for (const item of exitCases) {
-  for (const follow of item.follow ? [true] : [false, true]) {
-    test(`stream ${item.stop} exit in ${item.mode} mode${follow ? ' with follow' : ''} reports its approved bounds and progress`, { timeout: 30000 }, async () => {
-      await withInvestigation(async ({ root, run, setMode }) => {
-        setMode(item.mode)
-        const bounds = { limit: item.limit ?? 2, maxBytes: item.maxBytes ?? 10000, timeout: item.timeout ?? 5000, idleTimeout: item.idleTimeout ?? 3000 }
-        const args = ['stream', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', String(bounds.limit), '--max-bytes', String(bounds.maxBytes), '--timeout', String(bounds.timeout), '--idle-timeout', String(bounds.idleTimeout)]
-        if (follow) args.push('--follow', '--datadir', join(root, `${item.mode}-${item.stop}`), '--max-file-bytes', String(item.maxFileBytes ?? 1000), '--retain', '1')
-        const preview = await run(args)
-        const result = await run([...args, '--execute', '--confirm', preview.body.token], {}, child => {
-          if (item.stop === 'cancelled') child.stdout.once('data', () => { child.kill('SIGINT') })
+describe('stream execution exits', { concurrency: 4 }, () => {
+  for (const item of exitCases) {
+    for (const follow of item.follow ? [true] : [false, true]) {
+      test(`stream ${item.stop} exit in ${item.mode} mode${follow ? ' with follow' : ''} reports its approved bounds and progress`, { timeout: 30000 }, async () => {
+        await withInvestigation(async ({ root, run, setMode }) => {
+          setMode(item.mode)
+          const bounds = { limit: item.limit ?? 2, maxBytes: item.maxBytes ?? 10000, timeout: item.timeout ?? 5000, idleTimeout: item.idleTimeout ?? 3000 }
+          const args = ['stream', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', String(bounds.limit), '--max-bytes', String(bounds.maxBytes), '--timeout', String(bounds.timeout), '--idle-timeout', String(bounds.idleTimeout)]
+          if (follow) args.push('--follow', '--datadir', join(root, `${item.mode}-${item.stop}`), '--max-file-bytes', String(item.maxFileBytes ?? 1000), '--retain', '1')
+          const preview = await run(args)
+          const result = await run([...args, '--execute', '--confirm', preview.body.token], {}, child => {
+            if (item.stop === 'cancelled') child.stdout.once('data', () => { child.kill('SIGINT') })
+          })
+          const summaries = result.stdout.trim().split('\n').map(line => JSON.parse(line)).filter(value => 'stopReason' in value)
+          assert.equal(summaries.length, 1, result.stdout)
+          assert.deepEqual(Object.fromEntries(Object.keys(bounds).map(name => [name, result.body[name]])), bounds)
+          assert.equal(result.body.stopReason, item.stop, result.stdout)
+          assert.equal(result.body.count, item.count)
+          assert.equal(result.body.error, item.error)
+          assert.equal(result.code, item.error ? 1 : 0)
+          assert.equal(Number.isSafeInteger(result.body.bytes), true)
+          assert.ok(result.body.bytes >= 0 && result.body.bytes <= bounds.maxBytes)
+          if (item.bytes !== undefined) assert.equal(result.body.bytes, item.bytes)
+          if (item.error) {
+            assert.equal(typeof result.body.message, 'string')
+            assert.equal(typeof result.body.help, 'string')
+          }
         })
-        const summaries = result.stdout.trim().split('\n').map(line => JSON.parse(line)).filter(value => 'stopReason' in value)
-        assert.equal(summaries.length, 1, result.stdout)
-        assert.deepEqual(Object.fromEntries(Object.keys(bounds).map(name => [name, result.body[name]])), bounds)
-        assert.equal(result.body.stopReason, item.stop, result.stdout)
-        assert.equal(result.body.count, item.count)
-        assert.equal(result.body.error, item.error)
-        assert.equal(result.code, item.error ? 1 : 0)
-        assert.equal(Number.isSafeInteger(result.body.bytes), true)
-        assert.ok(result.body.bytes >= 0 && result.body.bytes <= bounds.maxBytes)
-        if (item.bytes !== undefined) assert.equal(result.body.bytes, item.bytes)
-        if (item.error) {
-          assert.equal(typeof result.body.message, 'string')
-          assert.equal(typeof result.body.help, 'string')
-        }
       })
-    })
+    }
   }
-}
+})
 
 test('incoming partial records, debug records and SSE keepalives refresh idle deadlines', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run }) => {
@@ -170,28 +172,30 @@ syncBuiltinESMExports();`)
   })
 })
 
-for (const [command, operation, path] of selections) {
-  test(`stream selector ${operation} uses one confirmed connection and preserves framed events`, { timeout: 30000 }, async () => {
-    await withInvestigation(async ({ run, calls, setMode }) => {
-      setMode('stream-json')
-      const before = calls.length
-      const args = [...command, ...options(operation)]
-      const preview = await run(args)
-      assert.equal(preview.body.status, 'preview', preview.stdout)
-      assert.equal(calls.length, before)
-      const result = await run([...args, '--execute', '--confirm', preview.body.token])
-      assert.equal(result.body.stopReason, 'max-events', result.stdout)
-      assert.deepEqual({ limit: result.body.limit, maxBytes: result.body.maxBytes, timeout: result.body.timeout, idleTimeout: result.body.idleTimeout }, { limit: 2, maxBytes: 10000, timeout: 5000, idleTimeout: 3000 })
-      assert.equal(result.body.count, 2)
-      assert.equal(result.body.debugDiscarded, 3)
-      assert.equal(result.body.partialRecordCount, 0)
-      assert.equal(calls.length, before + 1)
-      assert.equal(calls.at(-1)!.path, path)
-      assert.equal(result.body.events[0].data ?? result.body.events[0].text, 'Café')
-      if (command[0] === 'threatnet') assert.equal(result.body.domainSchemaValidated, false)
+describe('stream selectors', { concurrency: 4 }, () => {
+  for (const [command, operation, path] of selections) {
+    test(`stream selector ${operation} uses one confirmed connection and preserves framed events`, { timeout: 30000 }, async () => {
+      await withInvestigation(async ({ run, calls, setMode }) => {
+        setMode('stream-json')
+        const before = calls.length
+        const args = [...command, ...options(operation)]
+        const preview = await run(args)
+        assert.equal(preview.body.status, 'preview', preview.stdout)
+        assert.equal(calls.length, before)
+        const result = await run([...args, '--execute', '--confirm', preview.body.token])
+        assert.equal(result.body.stopReason, 'max-events', result.stdout)
+        assert.deepEqual({ limit: result.body.limit, maxBytes: result.body.maxBytes, timeout: result.body.timeout, idleTimeout: result.body.idleTimeout }, { limit: 2, maxBytes: 10000, timeout: 5000, idleTimeout: 3000 })
+        assert.equal(result.body.count, 2)
+        assert.equal(result.body.debugDiscarded, 3)
+        assert.equal(result.body.partialRecordCount, 0)
+        assert.equal(calls.length, before + 1)
+        assert.equal(calls.at(-1)!.path, path)
+        assert.equal(result.body.events[0].data ?? result.body.events[0].text, 'Café')
+        if (command[0] === 'threatnet') assert.equal(result.body.domainSchemaValidated, false)
+      })
     })
-  })
-}
+  }
+})
 
 test('SSE framing, incomplete records and malformed records are distinct', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ run, setMode }) => {
@@ -250,25 +254,27 @@ test('follow rejects a symlinked output directory before connecting', { timeout:
   })
 })
 
-for (const mode of ['stream-idle', 'stream-no-headers']) {
-  for (const [command, operation] of [[['stream'], 'OP-046'], [['threatnet', 'events'], 'OP-067']] satisfies [unknown, ...unknown[]][]) {
-    for (const follow of [false, true]) {
-      test(`${operation} stops at the selected idle timeout in ${mode} mode${follow ? ' with follow' : ''}`, { timeout: 30000 }, async () => {
-        await withInvestigation(async ({ root, run, setMode }) => {
-          setMode(mode)
-          const args = [...command, ...options(operation).map(value => value === '3000' ? '500' : value)]
-          if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${operation}`), '--max-file-bytes', '1000', '--retain', '1')
-          const preview = await run(args)
-          const result = await run([...args, '--execute', '--confirm', preview.body.token])
-          assert.equal(result.code, 0, result.stdout)
-          assert.equal(result.body.stopReason, 'idle-timeout', result.stdout)
-          assert.equal(result.body.count, 0)
-          assert.equal(result.body.bytes, mode === 'stream-idle' ? 1 : 0)
+describe('stream idle timeouts', { concurrency: 4 }, () => {
+  for (const mode of ['stream-idle', 'stream-no-headers']) {
+    for (const [command, operation] of [[['stream'], 'OP-046'], [['threatnet', 'events'], 'OP-067']] satisfies [unknown, ...unknown[]][]) {
+      for (const follow of [false, true]) {
+        test(`${operation} stops at the selected idle timeout in ${mode} mode${follow ? ' with follow' : ''}`, { timeout: 30000 }, async () => {
+          await withInvestigation(async ({ root, run, setMode }) => {
+            setMode(mode)
+            const args = [...command, ...options(operation).map(value => value === '3000' ? '500' : value)]
+            if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${operation}`), '--max-file-bytes', '1000', '--retain', '1')
+            const preview = await run(args)
+            const result = await run([...args, '--execute', '--confirm', preview.body.token])
+            assert.equal(result.code, 0, result.stdout)
+            assert.equal(result.body.stopReason, 'idle-timeout', result.stdout)
+            assert.equal(result.body.count, 0)
+            assert.equal(result.body.bytes, mode === 'stream-idle' ? 1 : 0)
+          })
         })
-      })
+      }
     }
   }
-}
+})
 
 test('cancelling follow closes the connection after the last complete event', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, setMode }) => {
@@ -323,26 +329,28 @@ test('byte cuts preserve complete events in bounded and follow reads', { timeout
   })
 })
 
-for (const mode of ['stream-invalid-json', 'stream-invalid-schema', 'stream-invalid-utf8', 'stream-invalid-utf8-eof', 'stream-sse-invalid-json', 'stream-sse-invalid-schema', 'stream-sse-invalid-utf8', 'stream-sse-invalid-utf8-eof']) {
-  for (const follow of [false, true]) {
-    test(`invalid input in ${mode} mode${follow ? ' with follow' : ''} preserves accepted events and loss metadata with a failing exit`, { timeout: 30000 }, async () => {
-      await withInvestigation(async ({ root, run, setMode }) => {
-        setMode(mode)
-        const args = ['stream', ...options('OP-046')]
-        if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${follow}`), '--max-file-bytes', '1000', '--retain', '1')
-        const preview = await run(args)
-        const result = await run([...args, '--execute', '--confirm', preview.body.token])
-        assert.equal(result.code, 1, result.stdout)
-        assert.equal(result.body.error, 'INVALID_RESPONSE')
-        assert.equal(result.body.stopReason, 'invalid-response')
-        assert.equal(result.body.count, 1)
-        assert.equal(result.body.debugDiscarded, 3)
-        const event = follow ? JSON.parse(result.stdout.split('\n')[0]!).event : result.body.events[0]
-        assert.equal(event.data, 'Café')
+describe('stream invalid input', { concurrency: 4 }, () => {
+  for (const mode of ['stream-invalid-json', 'stream-invalid-schema', 'stream-invalid-utf8', 'stream-invalid-utf8-eof', 'stream-sse-invalid-json', 'stream-sse-invalid-schema', 'stream-sse-invalid-utf8', 'stream-sse-invalid-utf8-eof']) {
+    for (const follow of [false, true]) {
+      test(`invalid input in ${mode} mode${follow ? ' with follow' : ''} preserves accepted events and loss metadata with a failing exit`, { timeout: 30000 }, async () => {
+        await withInvestigation(async ({ root, run, setMode }) => {
+          setMode(mode)
+          const args = ['stream', ...options('OP-046')]
+          if (follow) args.push('--follow', '--datadir', join(root, `${mode}-${follow}`), '--max-file-bytes', '1000', '--retain', '1')
+          const preview = await run(args)
+          const result = await run([...args, '--execute', '--confirm', preview.body.token])
+          assert.equal(result.code, 1, result.stdout)
+          assert.equal(result.body.error, 'INVALID_RESPONSE')
+          assert.equal(result.body.stopReason, 'invalid-response')
+          assert.equal(result.body.count, 1)
+          assert.equal(result.body.debugDiscarded, 3)
+          const event = follow ? JSON.parse(result.stdout.split('\n')[0]!).event : result.body.events[0]
+          assert.equal(event.data, 'Café')
+        })
       })
-    })
+    }
   }
-}
+})
 
 test('filesystem failures are reported as storage errors with a failing exit', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, setMode }) => {
