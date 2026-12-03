@@ -218,8 +218,8 @@ Provider mutation encoding and live readback contracts remain unverified.
 
 ## Contributing
 
-For offline verification, run `npm ci`, `npm run check`, then `npm run check:slice -- --id B6.1 --paths native,artium --offline --with-dependencies`.
-`npm test` runs the self-contained offline suite against the packed tool and controlled fakes; `npm run test:selective` runs the full build, typecheck, lint, generated-file check and offline test suite; `npm run test:artium` runs the hosted Artium checks on their own.
+For offline verification, run `npm ci` and `npm run check` (`npm run test:selective` is an alias for `npm run check` and runs the same full build, typecheck, lint, generated-file check and offline test suite).
+`npm test` runs the self-contained offline test suite against the packed tool and controlled fakes; `npm run test:artium` runs the hosted Artium checks when a local Artium fixture and Docker image are available.
 The hosted check also drives the Artium write and export routes against the packed tool and a fake service, covering grant and ceiling refusals before any upstream request, read-only refusal, single-use confirmations, one-time retrieval and audit records without targets.
 The hosted check requires `ARTIUM_FIXTURE_ROOT` and `ARTIUM_FIXTURE_MANIFEST` to identify a matching local Artium build and installed package.
 Hosted reads also require Docker and a prebuilt local `artium-test-node24` image, overridable with `ARTIUM_TEST_IMAGE`; the check runs it without network access as an unprivileged user and never pulls it.

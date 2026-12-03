@@ -188,7 +188,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
       assert.equal(version.stdout, `${packageVersion}\n`)
     }
     assert.equal(requests.length, 3)
-    if (process.env.SHODAN_TEST_SLICE !== 'B1.1') {
+    {
       const read = async (args: readonly string[]) => {
         const result = await run(args)
         assert.equal(result.code, 0, result.stdout + result.stderr)
@@ -226,7 +226,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
         assert.equal(requests.length, beforeBlocked)
         assert.equal(credentialReads, beforeCredentialReads)
       }
-      if (process.env.SHODAN_TEST_SLICE !== 'B2.1') {
+      {
         assert.equal((await read(['query', 'list', '--page', '2', '--sort', 'votes', '--order', 'asc'])).items[0].title, 'Synthetic TLS')
         assert.equal((await read(['query', 'search', 'Synthetic TLS'])).items[0].query, 'port:443')
         assert.equal((await read(['query', 'tags', '--size', '1'])).items[0].count, 3)
@@ -240,7 +240,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           assert.equal(credentialReads, beforeHistoryCredentials)
         }
       }
-      if (['B3.1', 'B3.2', 'B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         assert.equal((await read(['alert', 'info', 'alert-a'])).id, 'alert-a')
         assert.equal((await read(['alert', 'list'])).items[0].id, 'alert-a')
         assert.equal((await read(['alert', 'triggers'])).items[0].rule, '*')
@@ -266,7 +266,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           }
         }
       }
-      if (['B3.2', 'B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         const info = await read(['org', 'info'])
         assert.equal(info.members[0].email, 'existing@example.test')
         assert.equal(Object.hasOwn(info, 'api_key'), false)
@@ -282,7 +282,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           assert.equal(credentialReads, beforeCredentials, JSON.stringify(args))
         }
       }
-      if (['B3.3', 'B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         assert.equal((await read(['scan', 'protocols'])).https, 'Synthetic HTTPS module')
         const list = await read(['scan', 'list'])
         assert.equal(list.items[0].id, 'scan-a')
@@ -300,7 +300,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           assert.equal(credentialReads, beforeCredentials, JSON.stringify(args))
         }
       }
-      if (['B3.4', 'B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         const before = requests.length; const beforeCredentials = credentialReads
         for (const [command, target, operation] of [
           ['ping', '192.0.2.7', 'OP-060'], ['geoping', '192.0.2.7', 'OP-061'],
@@ -313,7 +313,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           }
         }
       }
-      if (['B4.1', 'B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         const stats = await read(['alert', 'stats'])
         assert.equal(stats.complete, false)
         assert.equal(stats.aggregation, 'partial')
@@ -328,7 +328,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           assert.equal(credentialReads, beforeCredentials, JSON.stringify(args))
         }
       }
-      if (['B4.2', 'B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         const datasets = await read(['data', 'list'])
         assert.deepEqual(datasets.items, [{ name: 'raw-daily', description: 'Synthetic daily banners', scope: 'daily' }])
         const files = await read(['data', 'list', '--dataset', 'raw-daily'])
@@ -341,7 +341,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
           assert.equal(credentialReads, beforeCredentials)
         }
       }
-      if (['B5.1', 'B5.2'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         const before = requests.length; const beforeCredentials = credentialReads
         const selectors = [[['stream'], 'OP-046'], [['stream', '--asn', '64500'], 'OP-047'], [['stream', '--countries', 'CA'], 'OP-048'], [['stream', '--ports', '443'], 'OP-049'], [['stream', '--vulns', 'CVE-2020-0001'], 'OP-050'], [['stream', '--custom-filters', 'port:443'], 'OP-051'], [['stream', '--alert', 'all'], 'OP-052'], [['stream', '--alert', 'alert-a'], 'OP-053'], [['stream', '--tags', 'cloud'], 'OP-065'], [['threatnet', 'events'], 'OP-067'], [['threatnet', 'backscatter'], 'OP-068'], [['threatnet', 'ssh'], 'OP-069']] satisfies [unknown, ...unknown[]][]
         for (const [args, operation] of selectors) {
@@ -356,7 +356,7 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
       const snapshot = await read(['internetdb', 'host', '192.0.2.7'])
       assert.deepEqual(snapshot.vulns, ['CVE-2020-0001'])
       assert.equal(requests.at(-1)!.key, null)
-      if (['B6.1'].includes(process.env.SHODAN_TEST_SLICE!) || !process.env.SHODAN_TEST_SLICE) {
+      {
         store.replaceCredential('shodan-axi', { auth: 'api-key', origin: 'https://api.shodan.io', apiKey: 'hosted-synthetic-key' }, 2, 'synthetic-development-user', Date.now())
         tunnel = createHttpServer().on('connect', (_request, client, head) => {
           const upstream = connect(port, '127.0.0.1', () => { client.write('HTTP/1.1 200 Connection Established\r\n\r\n'); upstream.write(head); upstream.pipe(client); client.pipe(upstream) })
@@ -416,9 +416,6 @@ test('local Artium uses the packed account tool and refuses unapproved calls', {
         assert.ok((await app.inject({ method: 'POST', url: `${exportUrl}/retrieve`, headers, payload: {} })).statusCode >= 400)
         assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM audit').all()), /new@example\.test|other@example\.test|port:443/)
       }
-    }
-    if (process.env.ARTIUM_EXPECT_B1_1_READS) {
-      assert.deepEqual(requests.map(request => request.path), ['/api-info', '/account/profile', '/api-info'])
     }
     assert.doesNotMatch(info.stdout + profile.stdout + JSON.stringify(db.prepare('SELECT * FROM audit').all()), /hosted-synthetic-key|conflicting-developer-key/)
     assert.deepEqual(await readdir(join(temporary, 'calls')), [])

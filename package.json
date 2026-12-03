@@ -31,12 +31,11 @@
     "build": "tsc",
     "generate": "npm run build && node scripts/check-generated.ts --write",
     "typecheck": "tsc -p tsconfig.tooling.json",
-    "check": "npm run build && npm run typecheck && eslint --flag unstable_native_nodejs_ts_config src && node scripts/check-generated.ts && node --test tests/types.test.ts tests/account.test.ts",
-    "check:slice": "node scripts/check-slice.ts",
+    "check": "npm run build && npm run typecheck && eslint --flag unstable_native_nodejs_ts_config src && node scripts/check-generated.ts && npm test",
     "test": "node --test tests/*.test.ts",
     "test:artium": "node --test --test-concurrency=1 tests/artium/*.test.ts",
-    "test:selective": "npm run build && npm run typecheck && eslint --flag unstable_native_nodejs_ts_config src && node scripts/check-generated.ts && npm test",
-    "prepack": "npm run build && npm run check"
+    "test:selective": "npm run check",
+    "prepack": "npm run check"
   },
   "dependencies": {
     "@toon-format/toon": "2.3.1",
