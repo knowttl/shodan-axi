@@ -91,7 +91,7 @@ const exitCases = [
   { mode: 'stream-json', stop: 'storage-error', error: 'STORAGE_ERROR', follow: true, maxFileBytes: 1, count: 0 },
 ]
 
-describe('stream execution exits', { concurrency: 4 }, () => {
+describe('stream execution exits', { concurrency: 2 }, () => {
   for (const item of exitCases) {
     for (const follow of item.follow ? [true] : [false, true]) {
       test(`stream ${item.stop} exit in ${item.mode} mode${follow ? ' with follow' : ''} reports its approved bounds and progress`, { timeout: 30000 }, async () => {
@@ -172,7 +172,7 @@ syncBuiltinESMExports();`)
   })
 })
 
-describe('stream selectors', { concurrency: 4 }, () => {
+describe('stream selectors', { concurrency: 2 }, () => {
   for (const [command, operation, path] of selections) {
     test(`stream selector ${operation} uses one confirmed connection and preserves framed events`, { timeout: 30000 }, async () => {
       await withInvestigation(async ({ run, calls, setMode }) => {
@@ -254,7 +254,7 @@ test('follow rejects a symlinked output directory before connecting', { timeout:
   })
 })
 
-describe('stream idle timeouts', { concurrency: 4 }, () => {
+describe('stream idle timeouts', { concurrency: 2 }, () => {
   for (const mode of ['stream-idle', 'stream-no-headers']) {
     for (const [command, operation] of [[['stream'], 'OP-046'], [['threatnet', 'events'], 'OP-067']] satisfies [unknown, ...unknown[]][]) {
       for (const follow of [false, true]) {
@@ -329,7 +329,7 @@ test('byte cuts preserve complete events in bounded and follow reads', { timeout
   })
 })
 
-describe('stream invalid input', { concurrency: 4 }, () => {
+describe('stream invalid input', { concurrency: 2 }, () => {
   for (const mode of ['stream-invalid-json', 'stream-invalid-schema', 'stream-invalid-utf8', 'stream-invalid-utf8-eof', 'stream-sse-invalid-json', 'stream-sse-invalid-schema', 'stream-sse-invalid-utf8', 'stream-sse-invalid-utf8-eof']) {
     for (const follow of [false, true]) {
       test(`invalid input in ${mode} mode${follow ? ' with follow' : ''} preserves accepted events and loss metadata with a failing exit`, { timeout: 30000 }, async () => {
