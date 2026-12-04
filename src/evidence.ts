@@ -3,7 +3,6 @@ import { lstat, readFile, rename, rm } from 'node:fs/promises'
 import { isIP } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import ExcelJS from 'exceljs'
 import ipaddr from 'ipaddr.js'
 import jpeg from 'jpeg-js'
 import { z } from 'zod'
@@ -144,6 +143,7 @@ export async function evidence(words: string[], flags: Flags): Promise<unknown> 
   else if (format === 'geo.json') output = Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: locations(rows).map(place => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [place.longitude, place.latitude] }, properties: { ip: place.ip } })) }))
   else if (format === 'kml') output = Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>${locations(rows).map(place => `<Placemark><name>${xml(place.ip)}</name><Point><coordinates>${place.longitude},${place.latitude}</coordinates></Point></Placemark>`).join('')}</Document></kml>`)
   else if (format === 'xlsx') {
+    const { default: ExcelJS } = await import('exceljs')
     const workbook = new ExcelJS.Workbook(); const raw = workbook.addWorksheet('Raw Data'); const summary = workbook.addWorksheet('Summary')
     raw.addRow(selected); for (const row of rows) raw.addRow(selected.map(name => { const value = field(row, name); return typeof value === 'boolean' || typeof value === 'number' ? value : cell(value) }))
     summary.addRow(['IP', 'Records']); const counts = new Map<string, number>()
