@@ -44,3 +44,17 @@ test('retired gate guard scans every markdown extension and skips exclusions', (
   writeFileSync(join(root, 'docs', 'e.md'), 'refuses .no-mistakes dirs\n')
   assert.deepEqual(offendersIn(root).sort(), ['docs/a.md:2', 'docs/b.MD:1', 'docs/c.markdown:1'])
 })
+
+test('retired gate guard reports repo-relative paths from a relative root and scans changelog-like guide names', () => {
+  const root = mkdtempSync(join(tmpdir(), 'retired-gate-'))
+  mkdirSync(join(root, 'docs'), { recursive: true })
+  writeFileSync(join(root, 'README.md'), 'no-mistakes\n')
+  writeFileSync(join(root, 'docs', 'changelogging-guide.md'), 'no-mistakes\n')
+  const previous = process.cwd()
+  process.chdir(root)
+  try {
+    assert.deepEqual(offendersIn('.').sort(), ['README.md:1', 'docs/changelogging-guide.md:1'])
+  } finally {
+    process.chdir(previous)
+  }
+})
