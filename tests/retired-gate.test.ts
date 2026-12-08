@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { test } from 'node:test'
 
 const gateName = /(?<![.\w/-])no-mistakes(?![\w-])/i
@@ -12,7 +12,7 @@ function markdownUnder(dir: string, designDir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return path === designDir ? [] : markdownUnder(path, designDir)
-    return /\.(md|markdown)$/i.test(entry.name) && !/^CHANGELOG/i.test(entry.name) ? [path] : []
+    return /\.(md|markdown)$/i.test(entry.name) && !/^CHANGELOG(\.[^.]+)?$/i.test(entry.name) ? [path] : []
   })
 }
 
@@ -21,7 +21,7 @@ function offendersIn(root: string): string[] {
   const files = [...rootFiles.map(file => join(root, file)).filter(existsSync), ...markdownUnder(join(root, 'docs'), join(root, 'docs', 'design'))]
   for (const file of files) {
     readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
-      if (gateName.test(line)) offenders.push(`${file.slice(root.length + 1)}:${index + 1}`)
+      if (gateName.test(line)) offenders.push(`${relative(root, file)}:${index + 1}`)
     })
   }
   return offenders
