@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 
-const gateName = /(?<![.\w/-])no-mistakes(?![\w-])/i
+const gateName = /(?<![\w/-])no-mistakes(?![\w-])/i
 const rootFiles = ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'README.md']
 
 function markdownUnder(dir: string, designDir: string): string[] {
@@ -42,7 +42,7 @@ test('retired gate guard scans every markdown extension and skips exclusions', (
   writeFileSync(join(root, 'docs', 'CHANGELOG.md'), 'no-mistakes\n')
   writeFileSync(join(root, 'docs', 'design', 'd.md'), 'no-mistakes\n')
   writeFileSync(join(root, 'docs', 'e.md'), 'refuses .no-mistakes dirs\n')
-  assert.deepEqual(offendersIn(root).sort(), ['docs/a.md:2', 'docs/b.MD:1', 'docs/c.markdown:1'])
+  assert.deepEqual(offendersIn(root).sort(), ['docs/a.md:2', 'docs/b.MD:1', 'docs/c.markdown:1', 'docs/e.md:1'])
 })
 
 test('retired gate guard reports repo-relative paths from a relative root and scans changelog-like guide names', () => {
