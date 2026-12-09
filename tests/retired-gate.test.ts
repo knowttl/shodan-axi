@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 
-const gateName = /(?<![.\w/-])no-mistakes(?![\w-])/i
+const gateName = /(?<![\w/-])no-mistakes(?![\w-])/i
 const rootFiles = ['AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'README.md']
 
 function markdownUnder(dir: string, designDir: string): string[] {
