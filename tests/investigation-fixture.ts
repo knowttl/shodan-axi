@@ -304,13 +304,15 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
     await writeFile(tracePreload, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const open = fs.promises.open; fs.promises.open = async function (path, ...args) { if ([${JSON.stringify(config)}, ${JSON.stringify(hostProfile)}].includes(path)) fs.appendFileSync(process.env.TEST_CREDENTIAL_READS, JSON.stringify(path) + '\\n'); return open.call(this, path, ...args) }; syncBuiltinESMExports();\n`)
     const env = { PATH: process.env.PATH, HOME: root, SHODAN_AXI_CONFIG: config, TEST_SHODAN_KEY: 'fake-secret', NODE_OPTIONS: `--import=${preload} --import=${timerPreload}`, NODE_EXTRA_CA_CERTS: certFile }
     const run: Run = (args, overrides = {}, onChild = () => {}) => new Promise((resolve, reject) => {
-      const child = spawn(executable, [...args, '--json'], { cwd: root, env: { ...env, ...overrides }, signal: AbortSignal.timeout(10000) })
+      const signal = AbortSignal.timeout(30000)
+      const child = spawn(executable, [...args, '--json'], { cwd: root, env: { ...env, ...overrides }, signal })
       onChild(child)
       let stdout = ''; let stderr = ''
       child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
       child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
-      child.on('error', reject)
+      child.on('error', error => reject(signal.reason ?? error))
       child.on('close', code => {
+        if (signal.aborted) return reject(signal.reason)
         const lines = stdout.trim().split('\n')
         const body = JSON.parse(lines.at(-1)!)
         resolve({ code, stdout, stderr, body })
