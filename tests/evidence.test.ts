@@ -57,12 +57,15 @@ test('conversions produce readable CSV, KML, GeoJSON, XLSX and JPEG', { timeout:
   })
 })
 
-test('image conversion rejects indirect and writable parents', { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+test('image conversion rejects indirect and writable parents', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run }) => {
     const input = join(root, 'empty.json')
     await writeFile(input, '[]', { mode: 0o600 })
     const parent = join(root, 'exports')
     await mkdir(parent, { mode: 0o700 })
+    const own = join(root, 'own'); await mkdir(own, { mode: 0o700 })
+    assert.deepEqual((await run(['convert', input, 'images', '--filename', join(own, 'screenshots')])).body, { format: 'images', path: join(own, 'screenshots'), count: 0, complete: true })
+    if (process.platform === 'win32') return
     const linked = join(root, 'linked')
     await symlink(parent, linked)
     assert.equal((await run(['convert', input, 'images', '--filename', join(linked, 'screenshots')])).body.error, 'CONFIG_INSECURE')

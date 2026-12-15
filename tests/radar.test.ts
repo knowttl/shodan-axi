@@ -57,11 +57,12 @@ test('radar retains its summary when snapshot persistence fails', { timeout: 300
 })
 
 for (const [name, input] of [['q', 'q'], ['Ctrl-C', '\u0003']] satisfies [unknown, ...unknown[]][]) {
-  test(`interactive radar quits its stream on ${name}`, { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+  test(`interactive radar quits its stream on ${name}`, { timeout: 30000 }, async () => {
     await withInvestigation(async ({ run, runInteractive, calls, setMode }) => {
       setMode('stream-wait')
       const args = ['radar', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', '2', '--max-bytes', '10000', '--timeout', '5000', '--idle-timeout', '3000']
       const preview = await run(args)
+      assert.equal(preview.body.status, 'preview', preview.stdout)
       const result = await runInteractive([...args, '--execute', '--confirm', preview.body.token], input)
       assert.equal(result.code, 0, result.stdout)
       assert.match(result.stdout, /Press q to stop/)

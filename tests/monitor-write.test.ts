@@ -146,11 +146,17 @@ test('credential revision and concurrent confirmation cannot dispatch twice', { 
   })
 })
 
-test('the protected journal override is honored and symlinks are refused', { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+test('the protected journal override is honored and symlinks are refused', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, calls }) => {
     const directory = join(root, 'journal'); await mkdir(directory, { mode: 0o700 })
     const log = join(directory, 'writes.log'); const env = { SHODAN_AXI_WRITE_LOG: log }
     const preview = await run(['alert', 'remove', 'alert-a', ...permit], env)
+    if (process.platform === 'win32') {
+      const completed = await run(['alert', 'remove', 'alert-a', ...permit, '--execute', '--confirm', preview.body.token], env)
+      assert.equal(completed.body.status, 'completed')
+      assert.match(await readFile(log, 'utf8'), /\S/)
+      return
+    }
     const target = join(directory, 'target'); await writeFile(target, 'unchanged', { mode: 0o600 })
     await symlink(target, log)
     const attempt = await run(['alert', 'remove', 'alert-a', ...permit, '--execute', '--confirm', preview.body.token], env)
