@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:https'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { test } from 'node:test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installPackedCli } from './packed-cli.ts'
@@ -362,6 +361,3 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
     await rm(root, { recursive: true, force: true })
   }
 }
-
-// POSIX-only behaviour (symlinks, mode bits, TTYs) is not registered on Windows, because the run rejects skipped tests.
-export const posixTest: typeof test = process.platform === 'win32' ? (() => {}) as unknown as typeof test : test
