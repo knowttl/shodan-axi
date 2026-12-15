@@ -63,7 +63,6 @@ for (const [name, input] of [['q', 'q'], ['Ctrl-C', '\u0003']] satisfies [unknow
       const args = ['radar', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', '2', '--max-bytes', '10000', '--timeout', '5000', '--idle-timeout', '3000']
       const preview = await run(args)
       assert.equal(preview.body.status, 'preview', preview.stdout)
-      if (process.platform === 'win32') return
       const result = await runInteractive([...args, '--execute', '--confirm', preview.body.token], input)
       assert.equal(result.code, 0, result.stdout)
       assert.match(result.stdout, /Press q to stop/)

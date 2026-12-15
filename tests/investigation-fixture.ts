@@ -318,14 +318,17 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         resolve({ code, stdout, stderr, body })
       })
     })
+    const terminalPreload = join(root, 'terminal.mjs')
+    await writeFile(terminalPreload, `for (const stream of [process.stdin, process.stderr]) stream.isTTY = true; process.stdin.setRawMode = () => process.stdin;\n`)
     const runInteractive = (args: readonly string[], input = 'q') => new Promise<{ code: number | null; stdout: string }>((resolve, reject) => {
-      const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`
-      const child = spawn('script', ['-q', '-c', `stty rows 24 cols 80 && exec ${[executable, ...args].map(quote).join(' ')}`, '/dev/null'], { cwd: root, env, signal: AbortSignal.timeout(10000) })
+      const child = spawn(executable, [...args], { cwd: root, env: { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS} --import=${terminalPreload}` }, signal: AbortSignal.timeout(10000) })
       let stdout = ''; let sent = false
-      child.stdout.setEncoding('utf8').on('data', chunk => {
+      const collect = (chunk: string) => {
         stdout += chunk
         if (!sent && stdout.includes('Press q to stop')) { sent = true; child.stdin.write(input) }
-      })
+      }
+      child.stdout.setEncoding('utf8').on('data', collect)
+      child.stderr.setEncoding('utf8').on('data', collect)
       child.on('error', reject)
       child.on('close', code => { resolve({ code, stdout }) })
     })
