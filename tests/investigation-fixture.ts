@@ -304,7 +304,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
     await writeFile(tracePreload, `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const open = fs.promises.open; fs.promises.open = async function (path, ...args) { if ([${JSON.stringify(config)}, ${JSON.stringify(hostProfile)}].includes(path)) fs.appendFileSync(process.env.TEST_CREDENTIAL_READS, JSON.stringify(path) + '\\n'); return open.call(this, path, ...args) }; syncBuiltinESMExports();\n`)
     const env = { PATH: process.env.PATH, HOME: root, SHODAN_AXI_CONFIG: config, TEST_SHODAN_KEY: 'fake-secret', NODE_OPTIONS: `--import=${preload} --import=${timerPreload}`, NODE_EXTRA_CA_CERTS: certFile }
     const run: Run = (args, overrides = {}, onChild = () => {}) => new Promise((resolve, reject) => {
-      const signal = AbortSignal.timeout(30000)
+      const signal = AbortSignal.timeout(20000)
       const child = spawn(executable, [...args, '--json'], { cwd: root, env: { ...env, ...overrides }, signal })
       onChild(child)
       let stdout = ''; let stderr = ''
