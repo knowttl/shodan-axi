@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { withInvestigation } from './investigation-fixture.ts'
+import { posixTest, withInvestigation } from './investigation-fixture.ts'
 
 test('radar plots confirmed stream points and saves a bounded snapshot', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, calls, setMode }) => {
@@ -57,7 +57,7 @@ test('radar retains its summary when snapshot persistence fails', { timeout: 300
 })
 
 for (const [name, input] of [['q', 'q'], ['Ctrl-C', '\u0003']] satisfies [unknown, ...unknown[]][]) {
-  test(`interactive radar quits its stream on ${name}`, { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+  posixTest(`interactive radar quits its stream on ${name}`, { timeout: 30000 }, async () => {
     await withInvestigation(async ({ run, runInteractive, calls, setMode }) => {
       setMode('stream-wait')
       const args = ['radar', '--allow-operation', 'OP-046', '--accept-unknown-cost', '--limit', '2', '--max-bytes', '10000', '--timeout', '5000', '--idle-timeout', '3000']

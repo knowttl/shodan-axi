@@ -7,7 +7,7 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import ExcelJS from 'exceljs'
 import jpeg from 'jpeg-js'
 import { XMLParser } from 'fast-xml-parser'
-import { withInvestigation } from './investigation-fixture.ts'
+import { posixTest, withInvestigation } from './investigation-fixture.ts'
 
 const rows = [
   { ip_str: '192.0.2.7', port: 443, enabled: false, count: 0, location: { latitude: 49, longitude: -123 } },
@@ -57,7 +57,7 @@ test('conversions produce readable CSV, KML, GeoJSON, XLSX and JPEG', { timeout:
   })
 })
 
-test('image conversion rejects indirect and writable parents', { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+posixTest('image conversion rejects indirect and writable parents', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run }) => {
     const input = join(root, 'empty.json')
     await writeFile(input, '[]', { mode: 0o600 })

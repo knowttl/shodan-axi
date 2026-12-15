@@ -3,7 +3,7 @@ import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { gzipSync } from 'node:zlib'
-import { withInvestigation } from './investigation-fixture.ts'
+import { posixTest, withInvestigation } from './investigation-fixture.ts'
 
 const permit = ['--allow-operation', 'OP-015', '--accept-unknown-cost', '--query-credit-budget', '1', '--max-requests', '3']
 
@@ -146,7 +146,7 @@ test('credential revision and concurrent confirmation cannot dispatch twice', { 
   })
 })
 
-test('the protected journal override is honored and symlinks are refused', { timeout: 30000, skip: process.platform === 'win32' }, async () => {
+posixTest('the protected journal override is honored and symlinks are refused', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ root, run, calls }) => {
     const directory = join(root, 'journal'); await mkdir(directory, { mode: 0o700 })
     const log = join(directory, 'writes.log'); const env = { SHODAN_AXI_WRITE_LOG: log }
