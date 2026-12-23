@@ -16,6 +16,11 @@ Mark every check that cannot be performed as pending.
 The [release workflow](.github/workflows/release-please.yml) runs only on manual dispatch from `main`; merging a change does not start it.
 After release preparation and authorized live checks, dispatch it to create or update a release PR, merge that PR, then dispatch it again to create the release and publish its tagged package.
 The publish step builds the tagged source and uses npm OIDC trusted publishing with provenance, so configure the package's trusted publisher for this repository and workflow before publishing.
+The workflow publishes a release only after its `verify` job runs `npm run test:selective` on the exact release commit and passes.
+That job has read-only repository access and no publishing identity, and the hosted Artium checks do not run there because the runner has no Artium fixture.
+If `verify` fails, nothing is published, although the GitHub release and tag already exist.
+Re-run the failed jobs when the failure came from the runner rather than the code.
+Otherwise fix the cause on `main` and release a new version, because dispatching the workflow again does not publish an existing release.
 The [release configuration](release-please-config.json) owns versioning policy and the CLI version synchronization target.
 
 ## Live checks
