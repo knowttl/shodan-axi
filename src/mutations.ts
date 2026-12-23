@@ -23,6 +23,10 @@ export const mutationBudgetPolicy = {
   domain: { creditPerStep: 1, requestPerPrecondition: 1, requestsPerStep: 2, extraCredits: 2, extraRequests: 1, minimumRequests: 0 },
   domainPreflight: { creditsPerTrigger: 1, extraCredits: 3, minimumRequests: 2 },
 } as const
+export const scanBudgetPolicy = {
+  'scan submit': { creditFlag: '--scan-credit-budget', creditsPerExpandedAddress: 1, minimumRequests: 1, acceptUnknownCost: false },
+  'scan internet': { creditFlag: '--scan-credit-budget', minimumCredit: 1, minimumRequests: 1, acceptUnknownCost: true },
+} as const
 export type Draft = { command: string; steps: Step[]; preconditions: string[]; context?: { dnsMore: boolean; futureDnsTracking: false } | { targets: string[]; targetCount: number; estimatedScanCredits: number; force: boolean } | { scope: 'internet'; port: number; protocol: string } }
 const allowed = ['--json', '--output', '--help', '--config', '--profile', '--allow-operation', '--query-credit-budget', '--scan-credit-budget', '--max-requests', '--accept-unknown-cost', '--execute', '--confirm', '--body-file', '--expires', '--vulns', '--triggers', '--silent', '--force']
 const value = (flags: Flags, name: string): string | undefined => { const entry = flags.get(name); return typeof entry === 'string' ? entry : undefined }
@@ -313,11 +317,12 @@ export function domainBudgetRules(words: string[], flags: Flags): ReturnType<typ
 export function budgetRules(draft: Draft): { creditFlag: string; minimumCredit: number; maximumCredit: number; minimumRequests: number; maximumRequests: number } {
   const scan = draft.command.startsWith('scan ')
   if (!scan) return mutationBounds(draft.command, draft.steps.length, draft.preconditions.length)
+  const policy = draft.command === 'scan submit' ? scanBudgetPolicy['scan submit'] : scanBudgetPolicy['scan internet']
   return {
-    creditFlag: '--scan-credit-budget',
-    minimumCredit: draft.command === 'scan submit' && draft.context && 'estimatedScanCredits' in draft.context ? draft.context.estimatedScanCredits : 1,
+    creditFlag: policy.creditFlag,
+    minimumCredit: 'creditsPerExpandedAddress' in policy && draft.context && 'estimatedScanCredits' in draft.context ? draft.context.estimatedScanCredits * policy.creditsPerExpandedAddress : 'minimumCredit' in policy ? policy.minimumCredit : 1,
     maximumCredit: budgetCeiling.scanCredits,
-    minimumRequests: 1,
+    minimumRequests: policy.minimumRequests,
     maximumRequests: budgetCeiling.requests,
   }
 }
@@ -442,8 +447,8 @@ export async function mutate(draft: Draft, flags: Flags, selection: Selection, k
         const unsent = draft.steps.slice(results.length).map(next => ({ operation: next.operation, target: next.target, status: 'not-attempted' }))
         return { status: 'READBACK_UNVERIFIED', completed: results, unsent, steps: [...results, ...unsent] }
       }
-    } catch {
-      const outcome = { operation: step.operation, target: step.target, status: 'failed', recovery: `Read ${step.readback} before retrying` }
+    } catch (error) {
+      const outcome = { operation: step.operation, target: step.target, status: 'failed', ...(error instanceof ToolError ? { vendorError: { code: error.code, message: error.message } } : {}), recovery: `Read ${step.readback} before retrying` }
       await appendPrivate(log, `${JSON.stringify(clean({ token, ...outcome, phase: 'result', at: Date.now() }, key))}\n`)
       const unsent = draft.steps.slice(results.length + 1).map(next => ({ operation: next.operation, target: next.target, status: 'not-attempted' }))
       return { status: 'OUTCOME_UNKNOWN', completed: results, uncertain: outcome, unsent, steps: [...results, outcome, ...unsent] }

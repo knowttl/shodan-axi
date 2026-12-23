@@ -247,7 +247,7 @@
     {
       "command": "data download",
       "operation": "OP-071",
-      "effect": "read",
+      "effect": "write",
       "cost": "unknown",
       "flags": [
         "--json",
@@ -277,7 +277,7 @@
     {
       "command": "download",
       "operation": "CLI-005",
-      "effect": "read",
+      "effect": "write",
       "cost": "query",
       "flags": [
         "--json",
@@ -304,7 +304,7 @@
     {
       "command": "alert download",
       "operation": "CLI-020",
-      "effect": "read",
+      "effect": "write",
       "cost": "query",
       "flags": [
         "--json",
@@ -5448,6 +5448,18 @@
   "hostedWrites": {
     "approved": [
       {
+        "command": "scan submit",
+        "operations": [
+          "OP-009"
+        ]
+      },
+      {
+        "command": "scan internet",
+        "operations": [
+          "OP-010"
+        ]
+      },
+      {
         "command": "alert create",
         "operations": [
           "OP-013"
@@ -5575,6 +5587,20 @@
       "requests": 1000
     },
     "budgetRules": {
+      "scan submit": {
+        "kind": "scan submit",
+        "creditFlag": "--scan-credit-budget",
+        "creditsPerExpandedAddress": 1,
+        "minimumRequests": 1,
+        "acceptUnknownCost": false
+      },
+      "scan internet": {
+        "kind": "scan internet",
+        "creditFlag": "--scan-credit-budget",
+        "minimumCredit": 1,
+        "minimumRequests": 1,
+        "acceptUnknownCost": true
+      },
       "alert create": {
         "kind": "mutation",
         "creditPerStep": 1,
