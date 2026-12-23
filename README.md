@@ -50,13 +50,15 @@ shodan-axi setup opencode
 ```
 
 Claude and Codex run local authentication status at session start; OpenCode injects it into system context.
-Setup writes Claude's `settings.json` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), Codex's `hooks.json` and enables `features.hooks` in `config.toml` under `CODEX_HOME` (default `~/.codex`), or OpenCode's `opencode/plugins/shodan-axi.js` under `XDG_CONFIG_HOME` (default `~/.config`).
+Setup writes Claude's `settings.json` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), Codex's `hooks.json` under `CODEX_HOME` (default `~/.codex`), or OpenCode's `opencode/plugins/shodan-axi.js` under `XDG_CONFIG_HOME` (default `~/.config`).
+Setup never creates or edits Codex's `config.toml`.
+Codex 0.124 and later run hooks by default, so set `[features] hooks = true` there yourself only if you turned hooks off.
 Restart the agent session after setup.
 For on-demand guidance, install `npx skills add knowttl/shodan-axi --skill shodan-axi` or read the [packaged skill](skills/shodan-axi/SKILL.md).
 `shodan-axi skill` prints the packaged skill.
 These integrations grant no Shodan permissions.
 To remove them, delete only the shodan-axi SessionStart hook from Claude's `settings.json` or Codex's `hooks.json`, or remove OpenCode's `opencode/plugins/shodan-axi.js` under its configuration root.
-Preserve unrelated settings; Codex's `features.hooks` setting may be shared with other hooks.
+Preserve unrelated settings.
 Run setup again after relocating the executable to update its recorded absolute path.
 
 ## What it covers
