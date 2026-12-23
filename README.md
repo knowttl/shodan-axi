@@ -70,7 +70,8 @@ Run setup again after relocating the executable to update its recorded absolute 
 | `parse`, `convert` | Filter and convert local files | Local |
 | `profile`, `auth`, `setup` | Configure credentials and agent integration | Local |
 
-Run a command with `--help` for its arguments and flags; the [command inventory](command-inventory.json) records operation grants and output schemas.
+Run a command with `--help` for its arguments and flags; the [command inventory](command-inventory.json) records operation grants, output schemas and each command's `effect`.
+`download`, `alert download` and `data download` spend credits or transfer account data, so their `effect` is `write`.
 
 ## Safety
 
@@ -113,7 +114,8 @@ Retry waits use seconds; HTTP dates are converted to a nonnegative wait.
 Queries that may consume credits require an exact operation grant and a credit budget.
 Unknown-cost investigation reads also require `--accept-unknown-cost` and an explicit request cap; stream bounds are described below.
 Ordinary hosted command dispatch admits free reads and credit-budgeted `search` and `domain`, and refuses `doctor` and all writes before retrieving credentials; unknown-cost reads and saved files are available through the native CLI.
-Artium serves approved writes and downloads through dedicated owner-session routes instead of ordinary dispatch.
+Artium serves approved writes, `scan submit`, `scan internet` and downloads through dedicated owner-session routes instead of ordinary dispatch.
+Hosted scans use the same operation grants, scan-credit ceiling, request ceiling and unknown-cost acceptance as native scans, and hosted scans do not accept `--wait` collection.
 Confirmed writes use `POST /v1/tools/shodan-axi/writes/preview`, then `POST /v1/tools/shodan-axi/writes/execute` with the same input and the returned `confirm`.
 Downloads use `POST /v1/tools/shodan-axi/exports/preview`, then `POST /v1/tools/shodan-axi/exports/start`, `GET /v1/tools/shodan-axi/exports/<id>` and a one-time `POST /v1/tools/shodan-axi/exports/<id>/retrieve`.
 Both routes require a per-user operation grant from an Artium administrator, refuse read-only instances, bound budgets by administrator ceilings and issue single-use confirmations.
@@ -184,6 +186,7 @@ Targets are comma-separated IPv4 or IPv6 addresses or CIDR networks; `--force` r
 Overlapping targets count separately for the credit estimate.
 `scan internet <port> <protocol>` requires OP-010, a scan-credit budget, a request bound and acceptance of unknown cost; the budget cannot bound a provider cost that is unknown.
 Both commands preview their active effects and require exact confirmation before one submission; a returned scan ID does not mean that the job has finished.
+When the service refuses a write, the failed step carries the service's answer in `vendorError` alongside the recovery advice.
 For bounded collection, add a positive `--wait` in seconds, `--limit`, `--max-bytes` and `--idle-timeout` in milliseconds.
 Omitting `--wait` or supplying a nonpositive integer submits immediately without collection.
 Targeted collection also requires OP-013, OP-015 and OP-053, an unknown-cost acceptance, a query-credit budget of at least 8 and at least 10 requests; its preview includes a temporary alert and its cleanup.

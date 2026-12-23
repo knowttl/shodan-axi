@@ -99,7 +99,7 @@ export async function main(args: string[]): Promise<void> {
       return
     }
     if (words[0] === 'alert' && words[1] === 'download') {
-      if (flags.has('--help')) { output({ command: 'alert download', help: 'alert download [--alert-id <id>] --filename <path> --limit <count> --max-bytes <bytes> --max-requests <count> --allow-operation OP-003 --query-credit-budget <credits>; preview first, then repeat with --execute --confirm <token>' }, json); return }
+      if (flags.has('--help')) { output({ command: 'alert download', effect: 'write', help: 'alert download [--alert-id <id>] --filename <path> --limit <count> --max-bytes <bytes> --max-requests <count> --allow-operation OP-003 --query-credit-budget <credits>; preview first, then repeat with --execute --confirm <token>' }, json); return }
       const validation = new Map(flags); validation.delete('--alert-id')
       exportDraft(['download', 'selected-alert-networks'], validation)
       const selected = await select(configPath(option('--config')), option('--profile'))
@@ -108,7 +108,7 @@ export async function main(args: string[]): Promise<void> {
       output(clean(await exportSearch(draft, flags, selected, key), key), json); return
     }
     if (words[0] === 'download') {
-      if (flags.has('--help')) { output({ command: 'download', help: 'download <query> --filename <path> --limit <count> --max-bytes <bytes> --max-requests <count> --allow-operation OP-003 --query-credit-budget <credits>; preview first, then repeat with --execute --confirm <token>' }, json); return }
+      if (flags.has('--help')) { output({ command: 'download', effect: 'write', help: 'download <query> --filename <path> --limit <count> --max-bytes <bytes> --max-requests <count> --allow-operation OP-003 --query-credit-budget <credits>; preview first, then repeat with --execute --confirm <token>' }, json); return }
       const draft = exportDraft(words, flags)
       const selected = await select(configPath(option('--config')), option('--profile'))
       key = await secret(selected)
@@ -122,7 +122,7 @@ export async function main(args: string[]): Promise<void> {
       output(clean(await listData(selected.profile.origin, key, dataset), key), json); return
     }
     if (words[0] === 'data' && words[1] === 'download') {
-      if (flags.has('--help')) { output({ command: 'data download', help: 'data download <dataset> <name> --filename <path> --max-bytes <bytes> --max-requests <count> --allow-operation OP-034,OP-035,OP-071 [--resume|--restart]; preview first, then repeat with --execute --confirm <token>' }, json); return }
+      if (flags.has('--help')) { output({ command: 'data download', effect: 'write', help: 'data download <dataset> <name> --filename <path> --max-bytes <bytes> --max-requests <count> --allow-operation OP-034,OP-035,OP-071 [--resume|--restart]; preview first, then repeat with --execute --confirm <token>' }, json); return }
       if (storageOrigins.length === 0) throw new ToolError('STORAGE_POLICY_UNAVAILABLE', 'Dataset downloads are disabled pending a reviewed storage-destination policy; host not yet determined', 'Use data list to inspect available datasets')
       const draft = transferDraft(words, flags)
       const selected = await select(configPath(option('--config')), option('--profile'))
