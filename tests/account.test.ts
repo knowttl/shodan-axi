@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:https'
 import { mkdtemp, readFile, rm, writeFile, chmod, symlink, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join, parse, sep } from 'node:path'
 import { test } from 'node:test'
 import { installPackedCli } from './packed-cli.ts'
 import { createTestTls } from './tls-fixture.ts'
@@ -88,6 +88,14 @@ test('packaged account reads use the selected secret and preserve values', async
     const doctor = await run(['doctor', '--profile', 'selected'])
     assert.equal(JSON.parse(doctor.stdout).status, 'ok')
     assert.equal(calls.length, 3)
+    const homeBin = async (home: string): Promise<string> => (JSON.parse((await run([], { HOME: home, USERPROFILE: home })).stdout) as { bin: string }).bin
+    const bin = await homeBin(join(parse(root).root, 'nonexistent-home'))
+    assert.ok(bin.startsWith(`${root}${sep}`), bin)
+    assert.equal(await homeBin(root), `~${bin.slice(root.length)}`)
+    assert.equal(await homeBin(parse(root).root), `~${sep}${bin.slice(parse(root).root.length)}`)
+    assert.equal(await homeBin(join(parse(root).root, basename(root))), bin)
+    assert.equal(await homeBin(root.slice(0, -1)), bin)
+    if (process.platform !== 'win32') assert.equal(await homeBin(''), bin)
     cliExample = true
     const example = await run(['info', '--profile', 'selected'])
     assert.equal(JSON.parse(example.stdout).query_credits, 7)
