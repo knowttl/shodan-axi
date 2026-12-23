@@ -1,6 +1,7 @@
 import { encode } from '@toon-format/toon'
 import { homedir } from 'node:os'
 import { readFile } from 'node:fs/promises'
+import { sep } from 'node:path'
 import { z } from 'zod'
 import { configPath, putProfile, readConfig, secret, select } from './credentials.js'
 import { alertEvidence, validateAlertEvidence } from './alert-evidence.js'
@@ -237,7 +238,10 @@ export async function main(args: string[]): Promise<void> {
     const result = await read(selected.profile.origin, command === 'account profile' ? '/account/profile' : '/api-info', key)
     if (!command) {
       const executable = process.argv[1] ?? 'shodan-axi'
-      output(clean({ bin: executable.replace(homedir(), '~'), description, account: result, help: nextSteps }, key), json)
+      const userHome = homedir()
+      const home = userHome.replace(/[\\/]+$/, '')
+      const bin = userHome && executable.startsWith(`${home}${sep}`) ? `~${executable.slice(home.length)}` : executable
+      output(clean({ bin, description, account: result, help: nextSteps }, key), json)
     } else if (command === 'doctor') output(clean({ status: 'ok', account: result }, key), json)
     else output(clean(result, key), json)
   } catch (error) {
