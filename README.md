@@ -71,7 +71,8 @@ Run setup again after relocating the executable to update its recorded absolute 
 | `profile`, `auth`, `setup` | Configure credentials and agent integration | Local |
 
 Run a command with `--help` for its arguments and flags; the [command inventory](command-inventory.json) records operation grants, output schemas and each command's `effect`.
-`download`, `alert download` and `data download` spend credits or transfer account data, so their `effect` is `write`.
+`download`, `alert download` and `data download` run only with `--execute` and are refused by `SHODAN_AXI_READ_ONLY`, so their `effect` is `write`.
+Lookups such as `search` stay `read` even when they use query credits, and the inventory's `cost` field shows that.
 
 ## Safety
 
