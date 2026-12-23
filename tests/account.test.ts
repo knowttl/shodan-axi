@@ -95,6 +95,7 @@ test('packaged account reads use the selected secret and preserve values', async
     assert.equal(await homeBin(parse(root).root), `~${sep}${bin.slice(parse(root).root.length)}`)
     assert.equal(await homeBin(join(parse(root).root, basename(root))), bin)
     assert.equal(await homeBin(root.slice(0, -1)), bin)
+    if (process.platform !== 'win32') assert.equal(await homeBin(''), bin)
     cliExample = true
     const example = await run(['info', '--profile', 'selected'])
     assert.equal(JSON.parse(example.stdout).query_credits, 7)

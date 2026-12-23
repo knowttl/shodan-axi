@@ -238,8 +238,9 @@ export async function main(args: string[]): Promise<void> {
     const result = await read(selected.profile.origin, command === 'account profile' ? '/account/profile' : '/api-info', key)
     if (!command) {
       const executable = process.argv[1] ?? 'shodan-axi'
-      const home = homedir().replace(/[\\/]+$/, '')
-      const bin = executable.startsWith(`${home}${sep}`) ? `~${executable.slice(home.length)}` : executable
+      const userHome = homedir()
+      const home = userHome.replace(/[\\/]+$/, '')
+      const bin = userHome && executable.startsWith(`${home}${sep}`) ? `~${executable.slice(home.length)}` : executable
       output(clean({ bin, description, account: result, help: nextSteps }, key), json)
     } else if (command === 'doctor') output(clean({ status: 'ok', account: result }, key), json)
     else output(clean(result, key), json)
