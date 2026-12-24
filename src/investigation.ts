@@ -95,8 +95,8 @@ const withArgs = (row: unknown): unknown => {
   return { ...row, args }
 }
 function holdsArgs(row: unknown): boolean {
-  return row !== null && typeof row === 'object' && 'args' in row && row.args !== null && typeof row.args === 'object'
-    && Object.values(row.args).some(item => item !== null && item !== '')
+  return row !== null && typeof row === 'object' && 'args' in row && row.args !== null && typeof row.args === 'object' && !Array.isArray(row.args)
+    && Object.values(row.args).some(item => primitive(item) && item !== null && item !== '')
 }
 function shownArgs(raw: unknown, show?: boolean): unknown {
   if (!show) return raw

@@ -88,7 +88,7 @@ Credentials use environment or private file references, never command arguments.
 The API key is hidden in every output, including its URL, RFC 3986 percent, JSON, `\/`, base64 and base64url forms, with percent escapes matched in any letter case.
 Notifier values the caller sends are hidden as whole words if Shodan echoes them in an error, whatever the switch says, and are never replaced inside other text.
 In vendor objects that are cleaned field by field, such as hosted stream events, a number is hidden only under a name that is itself a secret and a boolean or null never is, and describing words such as `next_token` or `has_password` keep a field readable.
-An empty `SHODAN_AXI_READ_ONLY` or `SHODAN_AXI_SHOW_SECRETS` counts as unset, and any value other than true, false, 1 or 0 stops every command except a bare `version` or `--version`.
+An empty `SHODAN_AXI_READ_ONLY` or `SHODAN_AXI_SHOW_SECRETS` counts as unset, and any value other than true, false, 1 or 0 stops every command except a bare `version`, `--version`, `-v` or `-V`.
 Notifier arguments, such as webhook URLs and chat tokens, are hidden unless the profile sets `showSecrets: true` or `SHODAN_AXI_SHOW_SECRETS=1` is set, and then account permissions decide.
 When `notifier list` or `notifier get` hides an argument, one notice on standard error says so, and standard output keeps its shape.
 `SHODAN_AXI_SHOW_SECRETS=false` or `0` hides them even when the profile shows them, and there is no command line flag for it.

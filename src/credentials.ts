@@ -66,7 +66,7 @@ export async function select(path: string, requested?: string): Promise<Selectio
   return { name: chosen, source: 'file', profile: value }
 }
 
-/** An empty switch is unset, and an invalid one stops every command except a bare version before it runs. */
+/** An empty switch is unset, and an invalid one stops every command except a bare version request before it runs. */
 export function validateSwitches(): void {
   for (const name of ['SHODAN_AXI_READ_ONLY', 'SHODAN_AXI_SHOW_SECRETS']) {
     const setting = process.env[name]
