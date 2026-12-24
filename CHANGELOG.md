@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.1.2...shodan-axi-v0.2.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* A definite HTTP 401 or 403 in Shodan's JSON error shape to the first write step now returns REFUSED instead of OUTCOME_UNKNOWN, and a write that fails before it is sent returns NOT_SENT, in hosted runs too. A caller that lists the write statuses it accepts, such as Artium, must add both before it upgrades. SHODAN_AXI_READ_ONLY=true still refuses write, probe, stream and search export execution, and no other write setting exists. Notifier arguments stay hidden unless showSecrets: true or SHODAN_AXI_SHOW_SECRETS=1 is set. When notifier list or notifier get hides an argument, one notice on standard error says so.
+
+### Features
+
+* offer hosted scans and label confirmed downloads as writes ([#34](https://github.com/knowttl/shodan-axi/issues/34)) ([9dd994c](https://github.com/knowttl/shodan-axi/commit/9dd994c68a54765db4a88a89b683cbd40fc4510f))
+* report refused writes and add one switch for notifier secrets ([#36](https://github.com/knowttl/shodan-axi/issues/36)) ([fa83b42](https://github.com/knowttl/shodan-axi/commit/fa83b42a6068c6fbb88fa52b9705712971af51b3))
+
+
+### Bug Fixes
+
+* leave Codex config.toml untouched when installing hooks ([#35](https://github.com/knowttl/shodan-axi/issues/35)) ([fbb1f48](https://github.com/knowttl/shodan-axi/commit/fbb1f48235e97fe70f9fddf0474578212dd00ae3))
+* shorten the home view path only under the home directory ([#31](https://github.com/knowttl/shodan-axi/issues/31)) ([3269cc8](https://github.com/knowttl/shodan-axi/commit/3269cc8fa8337d3e8f117f8de43a5685c5c4efd9))
+
 ## [0.1.2](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.1.1...shodan-axi-v0.1.2) (2026-11-10)
 
 
