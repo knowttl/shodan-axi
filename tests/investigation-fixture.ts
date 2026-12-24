@@ -11,7 +11,7 @@ import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
 
 export type VendorCall = { method: string | undefined; path: string; query: Record<string, string>; body?: string; responseClosed?: Promise<boolean> }
-type VendorFailure = { status: number; reason: string; headers: Record<string, string> }
+type VendorFailure = { status: number; reason: string; headers?: Record<string, string>; body?: string; writesOnly?: boolean }
 type RunResult = { code: number | null; stdout: string; stderr: string; body: ReturnType<typeof JSON.parse> }
 type Run = (args: readonly string[], overrides?: NodeJS.ProcessEnv, onChild?: (child: ChildProcessWithoutNullStreams) => void) => Promise<RunResult>
 type Worker = {
@@ -35,6 +35,7 @@ type InvestigationFixture = {
   certFile: string
   setMode: (value: string) => void
   setVendorFailure: (value: VendorFailure | undefined) => void
+  setStreamRecord: (value: Record<string, unknown>) => void
 }
 type Alert = { id: string; name: string; filters: { ip: string[] }; triggers: Record<string, unknown>; notifiers: string[]; expiration: string | null }
 type Notifier = { id: string; provider: string; description: string | null | undefined; args: Record<string, string> }
@@ -49,6 +50,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
     const calls: VendorCall[] = []
     let mode = 'normal'
     let vendorFailure: VendorFailure | undefined
+    let streamRecord: Record<string, unknown> = {}
     const inject = (value: unknown): unknown => {
       if (mode !== 'hosted-injection' || value === null || typeof value !== 'object') return value
       if (Array.isArray(value)) return value.map(inject)
@@ -62,9 +64,9 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
     server = createServer({ key: await readFile(keyFile), cert: await readFile(certFile) }, async (request, response) => {
       const url = new URL(request.url!, 'https://127.0.0.1')
       calls.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams) })
-      if (vendorFailure) { response.writeHead(vendorFailure.status, vendorFailure.headers); response.end(JSON.stringify({ error: vendorFailure.reason })); return }
+      if (vendorFailure && !(vendorFailure.writesOnly && request.method === 'GET')) { response.writeHead(vendorFailure.status, vendorFailure.headers); response.end(vendorFailure.body ?? JSON.stringify({ error: vendorFailure.reason })); return }
       if (mode.startsWith('scan-collect') && request.method === 'GET' && (url.pathname === '/shodan/alert/alert-new' || url.pathname === '/shodan/ports/443')) {
-        const service = (id: string, ip: string, port: number, transport: string) => ({ _shodan: { id }, ip_str: ip, port, transport, timestamp: '2026-01-01', data: 'synthetic' })
+        const service = (id: string, ip: string, port: number, transport: string) => ({ _shodan: { id }, ip_str: ip, port, transport, timestamp: '2026-01-01', data: mode === 'scan-collect-echo' ? `synthetic fake-secret ${Buffer.from('fake-secret').toString('base64')}` : 'synthetic' })
         const first = service('banner-a', '192.0.2.7', 443, 'tcp')
         response.writeHead(200, { 'content-type': 'application/json' }); response.flushHeaders()
         response.end([first, service('banner-b', '192.0.2.7', 53, 'udp'), first, service('banner-other', '192.0.2.8', 80, 'tcp')].map(value => `${JSON.stringify(value)}\n`).join('')); return
@@ -77,6 +79,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         if (mode === 'stream-idle') { response.write('\n'); return }
         if (mode === 'stream-partial') { response.end('{"ip_str":"192.0.2.'); return }
         if (mode === 'stream-malformed') { response.end('{"bad":true}\n'); return }
+        if (mode === 'stream-record') { response.end(`${JSON.stringify(streamRecord)}\n`); return }
         const threat = url.pathname.startsWith('/threatnet/')
         const first = threat ? { synthetic_sequence: 1, text: 'Café', ...(mode === 'stream-secrets' ? { nested: { api_key: 'synthetic-private', note: 'AccountKey=synthetic-private', pem: '-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----', jwt: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.signature', sas: 'https://example.test/?sig=synthetic' } } : {}) } : { ip_str: '192.0.2.7', port: 443, transport: 'tcp', timestamp: '2026-01-01', data: mode === 'stream-secrets' ? 'AccountKey=synthetic-private' : 'Café', ...(mode === 'stream-secrets' ? { api_key: 'synthetic-private', arbitrary: 'private' } : {}), ...(mode === 'stream-radar' ? { location: { latitude: 49.28, longitude: -123.12 } } : {}) }
         const second = threat ? { synthetic_sequence: 2, text: 'second' } : { ip_str: '192.0.2.8', port: 443, transport: 'tcp', timestamp: '2026-01-02', data: 'second', ...(mode === 'stream-radar' ? { location: { latitude: 49.29, longitude: -123.13 } } : {}) }
@@ -363,7 +366,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         close: () => { channel.end() },
       }
     }
-    await check({ root, calls, run, runHosted, runInteractive, launchWorker, hostProfile, config, server, certFile, setMode: value => { mode = value }, setVendorFailure: value => { vendorFailure = value } })
+    await check({ root, calls, run, runHosted, runInteractive, launchWorker, hostProfile, config, server, certFile, setMode: value => { mode = value }, setVendorFailure: value => { vendorFailure = value }, setStreamRecord: value => { mode = 'stream-record'; streamRecord = value } })
   } finally {
     if (server) await new Promise<Error | undefined>(resolve => server!.close(resolve))
     await rm(root, { recursive: true, force: true })
