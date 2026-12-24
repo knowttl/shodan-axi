@@ -120,13 +120,14 @@ export function jwts(text: string): string {
 }
 
 const credentialField = /(?:password|passwd|pass.?phrase|secret|token|api[_-]?key|authorization|credential|private[_-]?key|account[_-]?key|signature)|^key$/i
-// A describing word right before the secret word, as in next_token or has_password, names a cursor, count or flag.
-const describedField = /(?:^|[^a-z])(?:next|prev|previous|sync|page|continuation|cursor|has|is|can|use|allow|ask|show|needs?|requires?|max|min|num|total|count)[_-]?(?:password|passwd|pass.?phrase|secret|token|api[_-]?key|credential|private[_-]?key|account[_-]?key|signature|key)s?(?:$|[^a-z])/i
+// A describing word right before a secret word that ends the name, as in next_token or has_password, names a cursor, count or flag.
+// The rest of the name must hold no secret word, so next_token_secret and secret_next_token stay hidden.
+const describedField = /(?:^|[^a-z])(?:next|prev|previous|sync|page|continuation|cursor|has|is|can|use|allow|ask|show|needs?|requires?|max|min|num|total|count)[_-]?(?:password|passwd|pass.?phrase|secret|token|api[_-]?key|credential|private[_-]?key|account[_-]?key|signature|key)s?$/i
 // A number is hidden only under a name that is itself a secret. A boolean or null is never a secret.
 const secretName = /^(?:[a-z0-9]+[_-])*(?:password|passwd|pass.?phrase|secret|token|api[_-]?key|authorization|credential|private[_-]?key|account[_-]?key|signature|key)$/i
 const hiddenField = (field: string, item: unknown): boolean => {
-  if (item === null || typeof item === 'boolean' || describedField.test(field)) return false
-  return (typeof item === 'number' ? secretName : credentialField).test(field)
+  if (item === null || typeof item === 'boolean') return false
+  return (typeof item === 'number' ? secretName : credentialField).test(field.replace(describedField, ''))
 }
 
 export function cleanUpstream(value: unknown): unknown {
