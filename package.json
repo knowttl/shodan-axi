@@ -1,6 +1,6 @@
 {
   "name": "@knowttl/shodan-axi",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Agent-facing Shodan account and investigation reads",
   "type": "module",
   "license": "MIT",
