@@ -69,8 +69,6 @@ export async function main(args: string[]): Promise<void> {
     const outputFormat = flags.get('--output')
     if (outputFormat !== undefined && outputFormat !== 'json' && outputFormat !== 'toon') throw new ToolError('INVALID_INPUT', 'Unknown output format', 'Use --output json or --output toon')
     json = flags.has('--json') || outputFormat === 'json'
-    const readOnly = process.env.SHODAN_AXI_READ_ONLY
-    if (readOnly && !/^(?:true|false|1|0)$/i.test(readOnly)) throw new ToolError('CONFIG_INVALID', 'Invalid read-only setting', 'Set SHODAN_AXI_READ_ONLY to true or false')
     const option = (flag: string): string | undefined => { const value = flags.get(flag); return typeof value === 'string' ? value : undefined }
     const command = words.join(' ')
     if (words[0] === 'setup' || words[0] === 'skill') {
@@ -207,6 +205,7 @@ export async function main(args: string[]): Promise<void> {
       }
       const result = clean(await investigate(investigation, chosen.profile.origin, key), key)
       if (Buffer.byteLength(JSON.stringify(result)) > investigation.maxBytes) throw new ToolError('LIMIT_REACHED', 'Output exceeds the byte limit', 'Increase --max-bytes or narrow the selection')
+      if (investigation.hiddenArgs) process.stderr.write('notice: Notifier arguments are hidden. The showSecrets setting shows them.\n')
       if (!json && result && typeof result === 'object' && 'display' in result && typeof result.display === 'string') process.stdout.write(`${result.display}\n`)
       else output(result, json)
       return

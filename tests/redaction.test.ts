@@ -83,6 +83,10 @@ test('the own key is hidden with an escaped slash and in its RFC 3986 percent fo
   for (const form of ['Synthetic\\/Key!(x)\'*42', 'Synthetic%2FKey%21%28x%29%27%2A42', 'Synthetic%2fKey%21%28x%29%27%2a42']) {
     assert.equal(clean(`a ${form} b`, own), 'a [REDACTED] b', form)
   }
+  const quoted = 'a/"\\b/c\ndef'
+  for (const form of [JSON.stringify(quoted).slice(1, -1), JSON.stringify(quoted).slice(1, -1).replaceAll('/', '\\/')]) {
+    assert.equal(clean(`a ${form} b`, quoted), 'a [REDACTED] b', form)
+  }
 })
 
 test('describing words before the secret word keep a field readable', () => {

@@ -82,7 +82,12 @@ test('notifier arguments follow the secrets switch, and hosted runs keep them hi
       assert.equal(list.code, 0, list.stdout); assert.equal(detail.code, 0, detail.stdout)
       return [list.body.items[0].args, detail.body.args]
     }
-    const baseline = (await run(['notifier', 'list'])).stdout
+    const plain = await run(['notifier', 'list'])
+    const baseline = plain.stdout
+    const notice = 'notice: Notifier arguments are hidden. The showSecrets setting shows them.\n'
+    assert.equal(plain.stderr, notice)
+    assert.equal((await run(['notifier', 'get', 'notifier-a'])).stderr, notice)
+    assert.equal((await run(['notifier', 'list'], { SHODAN_AXI_SHOW_SECRETS: '1' })).stderr, '')
     assert.deepEqual(await shown({}), [undefined, undefined])
     assert.doesNotMatch(baseline, /private-value|person@example|REDACTED/)
     assert.deepEqual(await shown({ SHODAN_AXI_SHOW_SECRETS: '' }), [undefined, undefined])

@@ -6,13 +6,13 @@ import { gzipSync } from 'node:zlib'
 import { z } from 'zod'
 import { operations, type ReadOperation } from './catalogue.js'
 import { ToolError } from './errors.js'
-import { clean } from './redact.js'
+import { clean, clip } from './redact.js'
 import { requestJson } from './vendor.js'
 import { windowsAcl } from './windows-acl.js'
 import { scanListItem, scanJob, banner, host, count, tokenized, internetdb, protocols, headers, alert, trigger, notifier, notifierWithArgs, providers, organization, directoryQuery, directoryTag, facets as publicFacets } from './contracts.js'
 
 export type Flags = Map<string, string | boolean>
-export type Investigation = { operation: ReadOperation; argument?: string; flags: Flags; maxRequests: number; queryBudget: number; maxPages: number; maxBytes: number; timeout: number; showSecrets?: boolean }
+export type Investigation = { operation: ReadOperation; argument?: string; flags: Flags; maxRequests: number; queryBudget: number; maxPages: number; maxBytes: number; timeout: number; showSecrets?: boolean; hiddenArgs?: boolean }
 
 const commonFlags = ['--json', '--output', '--help', '--config', '--profile', '--max-requests', '--max-bytes', '--timeout']
 const value = (flags: Flags, name: string): string | undefined => { const item = flags.get(name); return typeof item === 'string' ? item : undefined }
@@ -93,6 +93,10 @@ const withArgs = (row: unknown): unknown => {
   if (!row || typeof row !== 'object' || !('args' in row)) return row
   const args = row.args && typeof row.args === 'object' && !Array.isArray(row.args) ? Object.fromEntries(Object.entries(row.args).filter(([, item]) => primitive(item))) : undefined
   return { ...row, args }
+}
+function holdsArgs(row: unknown): boolean {
+  return row !== null && typeof row === 'object' && 'args' in row && row.args !== null && typeof row.args === 'object'
+    && Object.values(row.args).some(item => item !== null && item !== '')
 }
 function shownArgs(raw: unknown, show?: boolean): unknown {
   if (!show) return raw
@@ -245,11 +249,13 @@ export async function investigate(plan: Investigation, origin: string | undefine
     return { items, count: items.length }
   }
   if (operation.id === 'OP-025') {
+    plan.hiddenArgs = !plan.showSecrets && raw !== null && typeof raw === 'object' && 'matches' in raw && Array.isArray(raw.matches) && raw.matches.some(holdsArgs)
     const result = parse(z.object({ matches: z.array(plan.showSecrets ? notifierWithArgs : notifier), total: z.number().int().nonnegative() }), shownArgs(raw, plan.showSecrets))
     return { items: result.matches, total: result.total, count: result.matches.length }
   }
   if (operation.id === 'OP-026') return parse(providers, raw)
   if (operation.id === 'OP-029') {
+    plan.hiddenArgs = !plan.showSecrets && holdsArgs(raw)
     const result = parse(plan.showSecrets ? notifierWithArgs : notifier, shownArgs(raw, plan.showSecrets))
     if (result.id !== argument) throw new ToolError('INVALID_RESPONSE', 'Notifier does not match the selection', 'Retry the selected notifier')
     return result
@@ -282,8 +288,9 @@ export async function investigate(plan: Investigation, origin: string | undefine
     if (operation.id === 'OP-058') return { total: result.total, facets: result.facets ?? {}, sourceFamily: 'exploits' }
     if (!result.matches) throw new ToolError('INVALID_RESPONSE', 'The service returned an invalid response', 'Retry later or inspect service status')
     const truncations: { row: number; field: string; length: number }[] = []
-    const items = result.matches.map((row, index) => Object.fromEntries(Object.entries(row).map(([field, item]) => {
-      if (!flags.has('--full') && typeof item === 'string' && item.length > 500) { truncations.push({ row: index, field, length: item.length }); return [field, `${item.slice(0, 500)}...`] }
+    const items = result.matches.map((row, index) => Object.fromEntries(Object.entries(row).map(([field, vendorItem]) => {
+      const item = clean(vendorItem, key ?? '\u0000')
+      if (!flags.has('--full') && typeof item === 'string' && item.length > 500) { truncations.push({ row: index, field, length: item.length }); return [field, `${clip(item, 500)}...`] }
       return [field, item]
     })))
     return { items, count: items.length, total: result.total, page, facets: result.facets ?? {}, sourceFamily: 'exploits', ...(truncations.length ? { truncations, help: 'Use --full to include complete text within the byte limit' } : {}) }
@@ -342,10 +349,10 @@ export async function investigate(plan: Investigation, origin: string | undefine
     const items = rows.slice(0, limit).map((item, index) => {
       const projected = project(item, fields)
       if (!flags.has('--full')) for (const field of fields) {
-        const current = projected[field]
+        const current = clean(projected[field], key ?? '\u0000')
         if (typeof current === 'string' && current.length > 500) {
           truncations.push({ row: index, field, length: current.length })
-          projected[field] = `${current.slice(0, 500)}...`
+          projected[field] = `${clip(current, 500)}...`
         }
       }
       return projected

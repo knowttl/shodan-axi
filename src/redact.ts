@@ -18,7 +18,7 @@ export function keyForms(key: string): string[] {
     const uri = key.isWellFormed() ? [encodeURIComponent(key)] : []
     // RFC 3986 also escapes the characters encodeURIComponent leaves alone.
     const strict = uri.map(item => item.replace(/[!'()*]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`))
-    const forms = [key, ...uri, ...strict, form, JSON.stringify(key).slice(1, -1), key.replaceAll('/', '\\/'), ...encodedForms(key)]
+    const forms = [key, ...uri, ...strict, form, JSON.stringify(key).slice(1, -1), key.replaceAll('/', '\\/'), JSON.stringify(key).slice(1, -1).replaceAll('/', '\\/'), ...encodedForms(key)]
     cached = { key, forms: [...new Set(forms.flatMap(item => [item, JSON.stringify(item).slice(1, -1)]))].filter(Boolean).sort((a, b) => b.length - a.length) }
   }
   return cached.forms

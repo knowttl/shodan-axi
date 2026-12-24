@@ -68,6 +68,13 @@ test('exploit contracts preserve results, bound text and distinguish denial from
     assert.equal(result.body.items[0].description.length, 503)
     assert.equal(result.body.truncations[0].length, 600)
     assert.equal((await run(['exploits', 'search', 'cve:2020-0001', '--full', ...grant('OP-057')])).body.items[0].description.length, 600)
+    setMode('key-at-cut')
+    for (const [command, operation, field] of [[['search', 'port:443'], 'OP-003', 'data'], [['exploits', 'search', 'cve:2020-0001'], 'OP-057', 'description']] as const) {
+      const cut = await run([...command, ...grant(operation).filter(flag => operation === 'OP-057' || flag !== '--accept-unknown-cost')])
+      assert.equal(cut.body.items?.[0]?.[field], `${'x'.repeat(495)}...`, cut.stdout)
+      assert.doesNotMatch(cut.stdout, /xfake/)
+    }
+    setMode('normal')
     assert.equal((await run(['exploits', 'count', 'cve:2020-0001', '--facets', 'source', ...grant('OP-058')])).body.total, 1)
     assert.equal(calls.at(-1)!.path, '/api/count')
     setMode('denied')
