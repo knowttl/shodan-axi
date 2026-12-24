@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.2.1...shodan-axi-v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the 0.1 rules in hosted runs ([#40](https://github.com/knowttl/shodan-axi/issues/40)) ([adfbe6f](https://github.com/knowttl/shodan-axi/commit/adfbe6f486bf73a595ea5cf016936b74e369fb99))
+
 ## [0.2.1](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.2.0...shodan-axi-v0.2.1) (2026-12-24)
 
 
