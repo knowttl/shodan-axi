@@ -98,6 +98,10 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
       }
       if (mode === 'scan-poll-failure' && url.pathname === '/shodan/scan/scan-a' && calls.filter(call => call.path === url.pathname).length > 1) { response.writeHead(503); response.end('{}'); return }
       if (mode === 'denied') { response.writeHead(403); response.end('{"error":"denied"}'); return }
+      if (request.method !== 'GET' && mode === 'write-denied-text') { response.writeHead(401); response.end('\nAccess denied for fake-secret\nsecond line'); return }
+      if (request.method !== 'GET' && mode === 'write-5xx') { response.writeHead(503); response.end('{"error":"busy"}'); return }
+      if (request.method !== 'GET' && mode === 'write-denied-html') { response.writeHead(403); response.end('<html><body>denied</body></html>'); return }
+      if (request.method !== 'GET' && mode === 'second-write-denied' && calls.filter(call => call.method !== 'GET').length > 1) { response.writeHead(403); response.end('{"error":"denied"}'); return }
       if (mode === 'redirect') { response.writeHead(301, { location: 'https://invalid.example/' }); response.end(); return }
       if (mode === 'malformed') { response.end('{broken'); return }
       if (mode === 'timeout') { request.socket.destroy(); return }
@@ -108,6 +112,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         for await (const chunk of request) chunks.push(chunk)
         const input = Buffer.concat(chunks).toString()
         calls.at(-1)!.body = input
+        if (mode === 'echo-notifier' && url.pathname === '/notifier') { response.writeHead(400); response.end(JSON.stringify({ error: `Invalid notifier url ${new URLSearchParams(input).get('url')} in ${input.length}x${new URLSearchParams(input).get('url')}` })); return }
         if (request.method === 'POST' && ['/shodan/scan', '/shodan/scan/internet'].includes(url.pathname)) {
           if (mode === 'lost-write') { request.socket.destroy(); return }
           if (mode === 'scan-rejected') { response.end('{"id":"scan-a","count":2,"credits_left":98,"error":"rejected"}'); return }
@@ -210,7 +215,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         '/shodan/data/raw-daily': [{ name: 'synthetic.json', size: 10, sha1: 'd68c19a0a345b7eab78d5e11e991c026ec60db63', timestamp: 1793707200000, url: `https://127.0.0.1:${(server!.address() as AddressInfo).port}/fixture?signature=private-signature` }],
         '/shodan/host/192.0.2.7': { ip_str: '192.0.2.7', ports: [443], ...(url.searchParams.get('minify') === 'true' || mode === 'missing-banners' ? {} : { data: mode === 'placeholder' ? [...banners, { ...banner('tcp', '2026-01-04'), placeholder: true }] : banners }) },
         '/shodan/host/count': { total: 2, facets: { [url.searchParams.get('facets')?.split(':')[0] ?? 'port']: [{ value: 443, count: 1 }, { value: 80, count: 1 }] } },
-        '/shodan/host/search': { total: mode === 'empty' ? 0 : mode === 'later-page' ? 102 : 2, matches: mode === 'empty' ? [] : mode === 'long' ? [{ ...banners[0], data: 'x'.repeat(600) }] : mode === 'multipage' ? (page === '2' ? banners.slice(1, 2) : banners.slice(0, 1)) : mode === 'later-page' ? (page === '1' ? Array.from({ length: 100 }, () => banners[0]) : page === '2' ? banners.slice(0, 2) : []) : page === '2' ? [] : banners.slice(0, 2) },
+        '/shodan/host/search': { total: mode === 'empty' ? 0 : mode === 'later-page' ? 102 : 2, matches: mode === 'empty' ? [] : mode === 'long' ? [{ ...banners[0], data: 'x'.repeat(600) }] : mode === 'key-at-cut' ? [{ ...banners[0], data: `${'x'.repeat(495)}fake-secret${'y'.repeat(100)}` }] : mode === 'multipage' ? (page === '2' ? banners.slice(1, 2) : banners.slice(0, 1)) : mode === 'later-page' ? (page === '1' ? Array.from({ length: 100 }, () => banners[0]) : page === '2' ? banners.slice(0, 2) : []) : page === '2' ? [] : banners.slice(0, 2) },
         '/shodan/host/search/facets': ['port', 'country'], '/shodan/host/search/filters': ['asn', 'port'],
         '/shodan/host/search/tokens': { attributes: { ports: [443] }, errors: [], string: '', filters: ['port'] }, '/shodan/ports': [22, 443],
         '/dns/domain/example.test': { domain: 'example.test', data: mode === 'domain-empty-terminal' ? [] : mode === 'domain-many' ? [{ type: 'A', value: '192.0.2.7' }, { type: 'A', value: '192.0.2.8' }] : mode === 'domain-txt' || mode === 'domain-terminal' ? [{ type: 'A', value: '192.0.2.7' }, { type: 'TXT', value: '192.0.2.9' }] : [{ type: 'A', value: '192.0.2.7' }], more: mode !== 'domain-terminal' && mode !== 'domain-empty-terminal' },
@@ -224,7 +229,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         '/shodan/query/tags': { total: 2, matches: [{ value: 'test', count: 3 }, { value: 'tls', count: 2 }].slice(0, Number(url.searchParams.get('size') ?? 10)) },
         '/api/v1/search': { total: 7, matches: [{ month: '2026-09', count: 3 }, { month: '2026-10', count: 4 }], facets: { country: [{ key: '2026-10', values: [{ value: 'CA', count: 4 }] }, { key: '2026-09', values: [{ value: 'US', count: 3 }] }] } },
         '/api/v1/search/filters': ['all', 'asn', 'has_ipv6'], '/api/v1/search/facets': ['asn', 'country', 'vuln.verified'],
-        '/api/search': { total: 1, matches: [{ _id: '2020-0001', source: 'CVE', cve: 'CVE-2020-0001', description: 'x'.repeat(600) }], facets: { source: [{ value: 'CVE', count: 1 }] } },
+        '/api/search': { total: 1, matches: [{ _id: '2020-0001', source: 'CVE', cve: 'CVE-2020-0001', description: mode === 'key-at-cut' ? `${'x'.repeat(495)}fake-secret${'y'.repeat(100)}` : 'x'.repeat(600) }], facets: { source: [{ value: 'CVE', count: 1 }] } },
         '/api/count': { total: 1, facets: { source: [{ value: 'CVE', count: 1 }] } },
         '/shodan/alert/alert-a/info': { id: 'alert-a', name: 'Synthetic alert', filters: { ip: ['192.0.2.0/24'] }, triggers: {}, notifiers: [], expiration: null },
         '/shodan/alert/info': [...alerts.values()],

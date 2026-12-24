@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Socket } from 'node:net'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
-import { readConfig, secret, type Selection } from './credentials.js'
+import { readConfig, secret, validateSwitches, type Selection } from './credentials.js'
 import { ToolError } from './errors.js'
 import { banner } from './contracts.js'
 import { hostedWrite } from './hosted-writes.js'
@@ -59,6 +59,7 @@ export function main(): void {
     const family = threat[input.operation]
     const words = family ? ['threatnet', family] : ['stream']
     try {
+      validateSwitches()
       const draft = streamDraft(words, flags)
       if (stopRequested) { await close('cancelled'); return }
       const selected = await hostSelection(admitted.profilePath)
@@ -79,6 +80,7 @@ export function main(): void {
     let key = ''
     let result: unknown
     try {
+      validateSwitches()
       const credentials = async (): Promise<{ selection: Selection; key: string }> => {
         const selection = await hostSelection(admitted.profilePath)
         key = await secret(selection)

@@ -1,9 +1,9 @@
 import { request } from 'node:https'
-import { ToolError } from './errors.js'
+import { ToolError, UpstreamError } from './errors.js'
 import { info, account } from './contracts.js'
 import { clean, cleanUpstream } from './redact.js'
 
-export async function requestJson(origin: string, path: string, key: string | undefined, query: Readonly<Record<string, string>> = {}, maxBytes = 10 * 1024 * 1024, timeout = 30000, allowText = false, family?: 4 | 6, mutation?: { method: 'POST' | 'PUT' | 'DELETE'; body?: string; contentType?: string }): Promise<unknown> {
+export async function requestJson(origin: string, path: string, key: string | undefined, query: Readonly<Record<string, string>> = {}, maxBytes = 10 * 1024 * 1024, timeout = 30000, allowText = false, family?: 4 | 6, mutation?: { method: 'POST' | 'PUT' | 'DELETE'; body?: string; contentType?: string; sent?: () => void }): Promise<unknown> {
   const url = new URL(path, origin)
   if (key !== undefined) url.searchParams.set('key', key)
   for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value)
@@ -22,12 +22,12 @@ export async function requestJson(origin: string, path: string, key: string | un
         let size = 0
         const fail = (complete = false) => {
           const text = complete ? Buffer.concat(chunks).toString('utf8').trim() : ''
-          let reason: unknown = text
-          try { const parsed: unknown = JSON.parse(text); reason = parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : '' } catch { /* Plain text response. */ }
+          let reason: unknown = text; let shaped = false
+          try { const parsed: unknown = JSON.parse(text); shaped = Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'error' in parsed && typeof parsed.error === 'string'); reason = parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : '' } catch { /* Plain text response. */ }
           const safe = typeof reason === 'string' ? String(cleanUpstream(clean(reason, key || '\u0000'))) : ''
           response.destroy()
           req.destroy()
-          reject(new ToolError(code, `Request to ${url.hostname} failed with HTTP ${response.statusCode ?? 0}${safe ? `: ${safe}` : ''}`, 'Check access and retry later', retryAfterSeconds))
+          reject(new UpstreamError(code, `Request to ${url.hostname} failed with HTTP ${response.statusCode ?? 0}${safe ? `: ${safe}` : ''}`, 'Check access and retry later', retryAfterSeconds, response.statusCode ?? 0, safe, shaped))
         }
         response.on('data', (chunk: Buffer) => { size += chunk.length; if (size > 65536) fail(); else chunks.push(chunk) })
         response.on('end', () => { fail(true) })
@@ -48,6 +48,7 @@ export async function requestJson(origin: string, path: string, key: string | un
     })
     timer = setTimeout(() => { req.destroy(new Error('timeout')) }, timeout)
     req.on('error', reject)
+    mutation?.sent?.()
     req.end(mutation?.body)
   }).finally(() => { clearTimeout(timer) }).catch((error: unknown) => {
     if (error instanceof ToolError) throw error

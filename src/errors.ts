@@ -3,3 +3,9 @@ export class ToolError extends Error {
     super(message)
   }
 }
+
+export class UpstreamError extends ToolError {
+  constructor(code: string, message: string, help: string, retryAfterSeconds: number | undefined, readonly status: number, readonly reason: string, readonly vendorShaped = false) {
+    super(code, message, help, retryAfterSeconds)
+  }
+}

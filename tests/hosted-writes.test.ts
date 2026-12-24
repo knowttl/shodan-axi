@@ -170,8 +170,8 @@ for (const [words, flags, scope] of [
       setMode('denied')
       denied.send(write('execute-2', 'execute', words, flags, second.result.token))
       const refused = await denied.next()
-      assert.equal(refused.result.status, 'OUTCOME_UNKNOWN', JSON.stringify(refused))
-      assert.deepEqual(refused.result.uncertain.vendorError, { code: 'UPSTREAM_ERROR', message: 'Request to 127.0.0.1 failed with HTTP 403: denied' })
+      assert.equal(refused.result.status, 'REFUSED', JSON.stringify(refused))
+      assert.deepEqual(refused.result.refused, { operation: words[1] === 'submit' ? 'OP-009' : 'OP-010', target: words[1] === 'submit' ? '192.0.2.0/31' : '443:https', status: 'refused', changed: false, upstreamStatus: 403, reason: 'denied' })
       denied.close(); await denied.closed
     })
   })
