@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { z } from 'zod'
 import { ToolError } from './errors.js'
+import { noteSwitch } from './hosted.js'
 import { readPrivate, writePrivate } from './private-file.js'
 
 const absolutePath = (path: string): boolean => isAbsolute(path) && (process.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(path))
@@ -68,7 +69,7 @@ export async function select(path: string, requested?: string): Promise<Selectio
 
 /** An empty switch is unset, and an invalid one stops every command except a bare version request before it runs. */
 export function validateSwitches(): void {
-  for (const name of ['SHODAN_AXI_READ_ONLY', 'SHODAN_AXI_SHOW_SECRETS']) {
+  for (const name of ['SHODAN_AXI_READ_ONLY', 'SHODAN_AXI_SHOW_SECRETS', 'SHODAN_AXI_HOSTED']) {
     const setting = process.env[name]
     if (setting !== undefined && setting !== '' && !/^(true|false|1|0)$/i.test(setting)) throw new ToolError('CONFIG_INVALID', `${name} must be true, false, 1 or 0`, 'Unset it or set it to true or false')
   }
@@ -83,6 +84,7 @@ export function showsSecrets(selection: Selection): boolean {
 }
 
 export async function secret(selection: Selection): Promise<string> {
+  noteSwitch(selection.profile.showSecrets)
   if (selection.profile.auth !== 'api-key') throw new ToolError('AUTH_REQUIRED', 'This command requires an API key', 'Select an API-key profile')
   const reference = selection.profile.apiKey
   const value = 'env' in reference ? process.env[reference.env] : (await readPrivate(reference.file, true)).replace(/^\uFEFF/, '').trimEnd()

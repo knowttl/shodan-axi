@@ -2,6 +2,7 @@ import { isAbsolute } from 'node:path'
 import type { Selection } from './credentials.js'
 import { alertExportDraft, exportBudgetPolicy, exportBudgetRules, exportDraft, exportSearch } from './bulk-export.js'
 import { ToolError } from './errors.js'
+import { hostedRun } from './hosted.js'
 import { mutations } from './mutation-catalogue.js'
 import { budgetCeiling, budgetRules, confirmationTtlMs, confirmedWrite, domainBudgetRules, draftClear, draftImport, draftMutation, mutationBudgetPolicy, scanBudgetPolicy, validateMutationFlags } from './mutations.js'
 
@@ -23,7 +24,8 @@ const hostControlled = ['--config', '--profile', '--help', '--output', '--execut
 function approvedWrite(words: string[]): typeof approvedWrites[number] {
   const text = words.join(' ')
   const approved = approvedWrites.filter(write => text === write.command || text.startsWith(`${write.command} `)).sort((a, b) => b.command.length - a.command.length)[0]
-  if (!approved) throw new ToolError('INVALID_INPUT', 'This write is not approved for hosted execution', 'Use an approved write command')
+  // 0.1.2 had no hosted scans on this route.
+  if (!approved || (hostedRun() && approved.command.startsWith('scan '))) throw new ToolError('INVALID_INPUT', 'This write is not approved for hosted execution', 'Use an approved write command')
   return approved
 }
 

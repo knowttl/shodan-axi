@@ -1,7 +1,7 @@
 import { request } from 'node:https'
 import { ToolError, UpstreamError } from './errors.js'
 import { info, account } from './contracts.js'
-import { clean, cleanUpstream } from './redact.js'
+import { cleanUpstream } from './redact.js'
 
 export async function requestJson(origin: string, path: string, key: string | undefined, query: Readonly<Record<string, string>> = {}, maxBytes = 10 * 1024 * 1024, timeout = 30000, allowText = false, family?: 4 | 6, mutation?: { method: 'POST' | 'PUT' | 'DELETE'; body?: string; contentType?: string; sent?: () => void }): Promise<unknown> {
   const url = new URL(path, origin)
@@ -24,7 +24,7 @@ export async function requestJson(origin: string, path: string, key: string | un
           const text = complete ? Buffer.concat(chunks).toString('utf8').trim() : ''
           let reason: unknown = text; let shaped = false
           try { const parsed: unknown = JSON.parse(text); shaped = Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'error' in parsed && typeof parsed.error === 'string'); reason = parsed && typeof parsed === 'object' && 'error' in parsed ? parsed.error : '' } catch { /* Plain text response. */ }
-          const safe = typeof reason === 'string' ? String(cleanUpstream(clean(reason, key || '\u0000'))) : ''
+          const safe = typeof reason === 'string' ? String(cleanUpstream(reason, key || '\u0000')) : ''
           response.destroy()
           req.destroy()
           reject(new UpstreamError(code, `Request to ${url.hostname} failed with HTTP ${response.statusCode ?? 0}${safe ? `: ${safe}` : ''}`, 'Check access and retry later', retryAfterSeconds, response.statusCode ?? 0, safe, shaped))

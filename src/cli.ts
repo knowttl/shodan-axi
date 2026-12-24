@@ -12,6 +12,7 @@ import { description, nextSteps } from './discovery.js'
 import { ToolError } from './errors.js'
 import { evidence } from './evidence.js'
 import { geonet } from './geonet.js'
+import { formerRules } from './hosted.js'
 import { investigate, planInvestigation } from './investigation.js'
 import { confirmedWrite, isMutation, validateMutationFlags } from './mutations.js'
 import { readPrivate } from './private-file.js'
@@ -187,7 +188,7 @@ export async function main(args: string[]): Promise<void> {
           argument: investigation.operation.argument ?? null, flags: investigation.operation.flags ?? [],
           defaults: { page: 1, maxPages: 1, maxRequests: 1, maxBytes: 1048576, timeoutMs: 30000, queryCreditBudget: 0 },
           example: `shodan-axi ${investigation.operation.command}${investigation.operation.argument ? ` <${investigation.operation.argument}>` : ''}${investigation.operation.cost === 'none' ? '' : ` --allow-operation ${investigation.operation.id} --query-credit-budget 1`}${investigation.operation.cost === 'unknown' ? ' --accept-unknown-cost --max-requests 1' : ''}`,
-          help: `Use explicit request and credit budgets when required.${['OP-025', 'OP-029'].includes(investigation.operation.id) ? ' Notifier arguments stay hidden unless the profile sets showSecrets: true or SHODAN_AXI_SHOW_SECRETS=1 is set.' : ''}` }, json)
+          help: `Use explicit request and credit budgets when required.${['OP-025', 'OP-029'].includes(investigation.operation.id) && !formerRules() ? ' Notifier arguments stay hidden unless the profile sets showSecrets: true or SHODAN_AXI_SHOW_SECRETS=1 is set.' : ''}` }, json)
         return
       }
       if (investigation.operation.id === 'OP-059') {
@@ -205,7 +206,7 @@ export async function main(args: string[]): Promise<void> {
       }
       const result = clean(await investigate(investigation, chosen.profile.origin, key), key)
       if (Buffer.byteLength(JSON.stringify(result)) > investigation.maxBytes) throw new ToolError('LIMIT_REACHED', 'Output exceeds the byte limit', 'Increase --max-bytes or narrow the selection')
-      if (investigation.hiddenArgs) process.stderr.write('notice: Notifier arguments are hidden. The showSecrets setting shows them.\n')
+      if (investigation.hiddenArgs && !formerRules()) process.stderr.write('notice: Notifier arguments are hidden. The showSecrets setting shows them.\n')
       if (!json && result && typeof result === 'object' && 'display' in result && typeof result.display === 'string') process.stdout.write(`${result.display}\n`)
       else output(result, json)
       return

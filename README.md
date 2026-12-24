@@ -88,7 +88,7 @@ Credentials use environment or private file references, never command arguments.
 The API key is hidden in every output, including its URL, RFC 3986 percent, JSON, `\/`, base64 and base64url forms, with percent escapes matched in any letter case.
 Notifier values the caller sends are hidden as whole words if Shodan echoes them in an error, whatever the switch says, and are never replaced inside other text.
 In vendor objects that are cleaned field by field, such as hosted stream events, a number is hidden only under a name that is itself a secret and a boolean or null never is, and describing words such as `next_token` or `has_password` keep a field readable.
-An empty `SHODAN_AXI_READ_ONLY` or `SHODAN_AXI_SHOW_SECRETS` counts as unset, and any value other than true, false, 1 or 0 stops every command except a bare `version`, `--version`, `-v` or `-V`.
+An empty `SHODAN_AXI_READ_ONLY`, `SHODAN_AXI_SHOW_SECRETS` or `SHODAN_AXI_HOSTED` counts as unset, and any value other than true, false, 1 or 0 stops every command except a bare `version`, `--version`, `-v` or `-V`.
 Notifier arguments, such as webhook URLs and chat tokens, are hidden unless the profile sets `showSecrets: true` or `SHODAN_AXI_SHOW_SECRETS=1` is set, and then account permissions decide.
 When `notifier list` or `notifier get` hides an argument, one notice on standard error says so, and standard output keeps its shape.
 `SHODAN_AXI_SHOW_SECRETS=false` or `0` hides them even when the profile shows them, and there is no command line flag for it.
@@ -127,6 +127,13 @@ Retry waits use seconds; HTTP dates are converted to a nonnegative wait.
 `doctor` makes one account information request and does not establish access to other API families.
 Queries that may consume credits require an exact operation grant and a credit budget.
 Unknown-cost investigation reads also require `--accept-unknown-cost` and an explicit request cap; stream bounds are described below.
+A host such as Artium starts the tool with `SHODAN_AXI_HOSTED=1`.
+Such a run always refuses `scan submit` and `scan internet` on the worker's `write` message, as 0.1.2 did.
+Unless `showSecrets` is on, it also keeps the rest of the 0.1.2 output rules, and an explicit `false` or `0` counts as no setting:
+- Everything 0.1.2 hid stays hidden, including every field of a stream event with a secret name, whatever its value.
+- A refused or failed write reports only its status, so no text from Shodan reaches the output or the journal.
+- Notifier help and notices do not mention the `showSecrets` setting.
+
 Ordinary hosted command dispatch admits free reads and credit-budgeted `search` and `domain`, and refuses `doctor` and all writes before retrieving credentials; unknown-cost reads and saved files are available through the native CLI.
 Artium serves approved writes, `scan submit`, `scan internet` and downloads through dedicated owner-session routes instead of ordinary dispatch.
 Hosted scans use the same operation grants, scan-credit ceiling, request ceiling and unknown-cost acceptance as native scans, and hosted scans do not accept `--wait` collection.
@@ -222,6 +229,7 @@ Plans and the default `writes.log` journal live under `shodan-axi` in the absolu
 Without collection, scan execution returns `submitted` with a scan ID and unknown completion, or `OUTCOME_UNKNOWN` when the submission cannot be confirmed.
 Other write execution lists every step as `verified`, `acknowledged-unverified`, `failed`, or `not-attempted`.
 A definite HTTP 401 or 403 to the first write step returns `REFUSED` with `changed: false` and the vendor's redacted first reason line, because nothing was changed, only when the reply is Shodan's own JSON error object.
+In a hosted run the reason is only the HTTP status unless `showSecrets` is on.
 A plain-text or HTML reply, such as a proxy page, stays `OUTCOME_UNKNOWN` with its read-before-retrying recovery.
 A refusal after an earlier step, a lost answer or a 5xx answer stays `OUTCOME_UNKNOWN`.
 A write that fails before its request is handed to the network returns `NOT_SENT` with `changed: false` and is journaled as `not-sent`.

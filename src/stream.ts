@@ -164,7 +164,7 @@ async function readStream(draft: StreamDraft, origin: string, key: string, textO
         }
         return [field, current ?? null]
       })) : event
-      if (observer && !draft.quiet) await observer.event(selected)
+      if (observer && !draft.quiet) await observer.event(result.data)
       else if (storage) {
         try { await storage.write(event) } catch { throw storageFailure() }
         if (!draft.quiet) process.stdout.write(`${JSON.stringify({ event: selected })}\n`)

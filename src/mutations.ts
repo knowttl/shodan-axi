@@ -8,8 +8,9 @@ import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
 import type { Selection } from './credentials.js'
 import { ToolError, UpstreamError } from './errors.js'
+import { formerRules } from './hosted.js'
 import { appendPrivate, readPrivate, readPrivateBytes, writePrivate } from './private-file.js'
-import { clean, clip } from './redact.js'
+import { clean, clip, hideWords } from './redact.js'
 import { requestJson } from './vendor.js'
 import { windowsAcl } from './windows-acl.js'
 
@@ -338,12 +339,13 @@ export async function confirmedWrite(words: string[], flags: Flags, credentials:
 // Notifier values the caller sent stay hidden as whole words in this write's error, whatever the secrets switch says.
 function hideSent(error: unknown, step: Step): unknown {
   if (!(error instanceof ToolError) || !['OP-027', 'OP-030'].includes(step.operation) || !step.body) return error
-  const sent = [...new Set([...new URLSearchParams(step.body)].filter(([name, item]) => !['provider', 'description'].includes(name) && item !== '').map(([, item]) => item))].sort((a, b) => b.length - a.length)
-  const hide = (text: string): string => sent.reduce((value, item) => value.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'gu'), '[REDACTED]'), text)
+  const sent = [...new URLSearchParams(step.body)].filter(([name]) => !['provider', 'description'].includes(name)).map(([, item]) => item)
+  const hide = (text: string): string => hideWords(text, sent)
   return error instanceof UpstreamError ? new UpstreamError(error.code, hide(error.message), error.help, error.retryAfterSeconds, error.status, hide(error.reason), error.vendorShaped) : new ToolError(error.code, hide(error.message), error.help, error.retryAfterSeconds)
 }
 
 function refusalReason(error: UpstreamError): string {
+  if (formerRules()) return `HTTP ${error.status}`
   const line = error.reason.split('\n').map(text => text.trim()).find(Boolean) ?? ''
   return line && !/^<(?:!doctype|html)/i.test(line) ? clip(line, 300) : `HTTP ${error.status}`
 }
@@ -471,7 +473,7 @@ export async function mutate(draft: Draft, flags: Flags, selection: Selection, k
         await appendPrivate(log, `${JSON.stringify(clean({ token, ...outcome, phase: 'result', at: Date.now() }, key))}\n`)
         return { status: refused ? 'REFUSED' : 'NOT_SENT', completed: results, [refused ? 'refused' : 'notSent']: outcome, unsent, steps: [...results, outcome, ...unsent] }
       }
-      const outcome = { operation: step.operation, target: step.target, status: 'failed', ...(error instanceof ToolError ? { vendorError: { code: error.code, message: error.message } } : {}), recovery: `Read ${step.readback} before retrying` }
+      const outcome = { operation: step.operation, target: step.target, status: 'failed', ...(error instanceof ToolError && !formerRules() ? { vendorError: { code: error.code, message: error.message } } : {}), recovery: `Read ${step.readback} before retrying` }
       await appendPrivate(log, `${JSON.stringify(clean({ token, ...outcome, phase: 'result', at: Date.now() }, key))}\n`)
       return { status: 'OUTCOME_UNKNOWN', completed: results, uncertain: outcome, unsent, steps: [...results, outcome, ...unsent] }
     }

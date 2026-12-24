@@ -68,7 +68,7 @@ export function main(): void {
       if (stopRequested) { await close('cancelled'); return }
       const observer: StreamObserver = {
         ready: async () => { await send({ version: 1, type: 'ready', requestId: input.requestId }) },
-        event: async event => { await send({ version: 1, type: 'event', requestId: randomUUID(), event: cleanUpstream(family ? event : banner.parse(event)) }) },
+        event: async event => { await send({ version: 1, type: 'event', requestId: randomUUID(), event: cleanUpstream(family ? event : banner.parse(event), key) }) },
         loss: async discarded => { await send({ version: 1, type: 'loss', requestId: randomUUID(), discarded, reason: 'upstream-discarded' }) },
         control: (stopControl, extendControl) => { cancel = stopControl; renew = extendControl; if (stopRequested) cancel() },
       }
