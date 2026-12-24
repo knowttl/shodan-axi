@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.2.0...shodan-axi-v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* hide fields whose name holds another secret word after next or has ([#38](https://github.com/knowttl/shodan-axi/issues/38)) ([d306d5d](https://github.com/knowttl/shodan-axi/commit/d306d5daa8e8db3656d83a7c2ebe824d396227ab))
+
 ## [0.2.0](https://github.com/knowttl/shodan-axi/compare/shodan-axi-v0.1.2...shodan-axi-v0.2.0) (2026-12-24)
 
 
