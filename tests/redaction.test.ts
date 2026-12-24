@@ -89,6 +89,13 @@ test('the own key is hidden with an escaped slash and in its RFC 3986 percent fo
   }
 })
 
+test('a describing word clears only the secret word it stands before', () => {
+  const hidden = { next_token_secret: 's1', has_password_hash: 's2', secret_next_token: 's3', use_token_password: 's4', nextTokenSecret: 's5', page_token_api_key: 's6' }
+  assert.deepEqual(cleanUpstream(hidden), Object.fromEntries(Object.keys(hidden).map(name => [name, '[REDACTED]'])))
+  const readable = { nextToken: 'n1', next_page_token: 'n2', 'sync-token': 'n3', total_tokens: 'n4', result_next_token: 'n5' }
+  assert.deepEqual(cleanUpstream(readable), readable)
+})
+
 test('describing words before the secret word keep a field readable', () => {
   assert.deepEqual(cleanUpstream({ next_token: 'n1', prev_token: 'p1', sync_token: 's1', has_password: 'yes', token: 't1', db_password: 'd1' }),
     { next_token: 'n1', prev_token: 'p1', sync_token: 's1', has_password: 'yes', token: '[REDACTED]', db_password: '[REDACTED]' })
