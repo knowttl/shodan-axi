@@ -136,8 +136,8 @@ Unless `showSecrets` is on, it also keeps the rest of the 0.1.2 output rules, an
   This covers help and notices only: the text that `skill` prints is the same everywhere and still names it.
 
 Ordinary hosted command dispatch admits free reads and credit-budgeted `search` and `domain`, and refuses `doctor` and all writes before retrieving credentials; unknown-cost reads and saved files are available through the native CLI.
-Artium serves approved writes, `scan submit`, `scan internet` and downloads through dedicated owner-session routes instead of ordinary dispatch.
-Hosted scans use the same operation grants, scan-credit ceiling, request ceiling and unknown-cost acceptance as native scans, and hosted scans do not accept `--wait` collection.
+Artium serves approved writes and downloads through dedicated owner-session routes instead of ordinary dispatch.
+`scan submit` and `scan internet` run only in the native CLI.
 Confirmed writes use `POST /v1/tools/shodan-axi/writes/preview`, then `POST /v1/tools/shodan-axi/writes/execute` with the same input and the returned `confirm`.
 Downloads use `POST /v1/tools/shodan-axi/exports/preview`, then `POST /v1/tools/shodan-axi/exports/start`, `GET /v1/tools/shodan-axi/exports/<id>` and a one-time `POST /v1/tools/shodan-axi/exports/<id>/retrieve`.
 Both routes require a per-user operation grant from an Artium administrator, refuse read-only instances, bound budgets by administrator ceilings and issue single-use confirmations.
