@@ -33,6 +33,8 @@ export const alert = z.object({ id: z.string(), name: z.string(), filters: z.obj
 })
 export const trigger = z.object({ name: z.string(), rule: z.string(), description: z.string() })
 export const notifier = z.object({ id: z.string(), provider: z.string(), description: z.string().nullish() })
+export const notifierArgs = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+export const notifierWithArgs = notifier.extend({ args: notifierArgs.optional() })
 export const providers = z.object(Object.fromEntries(['email', 'telegram', 'webhook', 'slack', 'gitter', 'pagerduty', 'phone', 'pushover'].map(name => [name, z.object({ required: z.array(z.string()), description: z.string().optional() }).optional()])))
 const member = z.object({ username: z.string(), email: z.string() })
 export const organization = z.object({ id: z.string(), name: z.string(), created: z.string().optional(), admins: z.array(member), members: z.array(member), upgrade_type: z.string().optional(), domains: z.array(z.string()), logo: z.boolean() })
@@ -61,8 +63,8 @@ export const hostedReadOutputs: Record<string, z.ZodType> = {
   'OP-008': protocols,
   'OP-014': alert, 'OP-017': z.object({ items: z.array(alert), count: z.number().int().nonnegative() }),
   'OP-018': z.object({ items: z.array(trigger), count: z.number().int().nonnegative() }),
-  'OP-025': z.object({ items: z.array(notifier), total: z.number().int().nonnegative(), count: z.number().int().nonnegative() }),
-  'OP-026': providers, 'OP-029': notifier,
+  'OP-025': z.object({ items: z.array(notifierWithArgs), total: z.number().int().nonnegative(), count: z.number().int().nonnegative() }),
+  'OP-026': providers, 'OP-029': notifierWithArgs,
   'OP-031': directory, 'OP-032': directory,
   'OP-033': directory.omit({ page: true }).extend({ items: z.array(directoryTag) }),
   'OP-036': organization,

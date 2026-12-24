@@ -42,7 +42,7 @@ const commands = [
   { command: 'version', effect: 'local', flags: ['--help'], arguments: [] },
 ]
 const content = `${JSON.stringify({ commands, hostedWrites: hostedWritePolicy }, null, 2)}\n`
-const skill = `---\nname: shodan-axi\ndescription: Inspect Shodan account, host and DNS information using a configured SecretRef.\n---\n\n# Shodan investigation\n\n${description}.\n\n${nextSteps.map(step => `- \`${step}\``).join('\n')}\n\nUse \`--json\` for JSON output.\nConfigure a profile with \`shodan-axi profile set <name> --env <variable>\` or \`--file <absolute-path>\`; do not put a key on the command line.\nCredit-consuming reads, downloads and scans require an exact operation grant and explicit budget.\n`
+const skill = `---\nname: shodan-axi\ndescription: Inspect Shodan account, host and DNS information using a configured SecretRef.\n---\n\n# Shodan investigation\n\n${description}.\n\n${nextSteps.map(step => `- \`${step}\``).join('\n')}\n\nUse \`--json\` for JSON output.\nConfigure a profile with \`shodan-axi profile set <name> --env <variable>\` or \`--file <absolute-path>\`; do not put a key on the command line.\nCredit-consuming reads, downloads and scans require an exact operation grant and explicit budget.\nNotifier arguments stay hidden unless the profile sets \`showSecrets: true\` or \`SHODAN_AXI_SHOW_SECRETS=1\` is set.\n`
 const skillPath = new URL('../skills/shodan-axi/SKILL.md', import.meta.url)
 for (const [file, expected] of [[target, content], [skillPath, skill]] as const) {
   if (process.argv.includes('--write')) await writeFile(file, expected)

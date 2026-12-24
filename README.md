@@ -53,6 +53,7 @@ Claude and Codex run local authentication status at session start; OpenCode inje
 Setup writes Claude's `settings.json` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), Codex's `hooks.json` under `CODEX_HOME` (default `~/.codex`), or OpenCode's `opencode/plugins/shodan-axi.js` under `XDG_CONFIG_HOME` (default `~/.config`).
 Setup never creates or edits Codex's `config.toml`.
 Codex 0.124 and later run hooks by default, so set `[features] hooks = true` there yourself only if you turned hooks off.
+On Codex 0.124.0 to 0.128.0 the setting is named `codex_hooks`.
 Restart the agent session after setup.
 For on-demand guidance, install `npx skills add knowttl/shodan-axi --skill shodan-axi` or read the [packaged skill](skills/shodan-axi/SKILL.md).
 `shodan-axi skill` prints the packaged skill.
@@ -78,11 +79,19 @@ Lookups such as `search` stay `read` even when they use query credits, and the i
 
 ## Safety
 
+Writes are allowed without any setting, and the account's Shodan permissions decide what succeeds.
 Writes and active probes preview first and require an exact operation grant, bounds and confirmation before execution.
 Some reads consume credits or have unknown cost and require explicit grants and budgets.
 Set `SHODAN_AXI_READ_ONLY=true` to refuse write, probe, stream and search export execution; previews remain available.
 In read-only mode, writes and active probes are refused before credential retrieval.
 Credentials use environment or private file references, never command arguments.
+The API key is hidden in every output, including its URL, RFC 3986 percent, JSON, `\/`, base64 and base64url forms, with percent escapes matched in any letter case.
+Notifier values the caller sends are hidden as whole words if Shodan echoes them in an error, whatever the switch says, and are never replaced inside other text.
+In vendor error texts a number is hidden only under a name that is itself a secret and a boolean or null never is, and describing words such as `next_token` or `has_password` keep a field readable.
+An empty `SHODAN_AXI_READ_ONLY` or `SHODAN_AXI_SHOW_SECRETS` counts as unset, and any value other than true, false, 1 or 0 stops every command.
+Notifier arguments, such as webhook URLs and chat tokens, are hidden unless the profile sets `showSecrets: true` or `SHODAN_AXI_SHOW_SECRETS=1` is set, and then account permissions decide.
+`SHODAN_AXI_SHOW_SECRETS=false` or `0` hides them even when the profile shows them, and there is no command line flag for it.
+Previews never show notifier arguments, and private key blocks and JWTs in vendor error texts stay hidden with the switch on.
 Network commands send requests to Shodan services using the selected profile and account permissions; local `parse` and `convert` need neither credentials nor network access.
 Treat output and saved investigation data as sensitive.
 
@@ -92,6 +101,7 @@ Treat output and saved investigation data as sensitive.
 On Linux and macOS the default is `~/.config/shodan-axi/config.json`, with an absolute `XDG_CONFIG_HOME` overriding the root; Windows uses `%APPDATA%\shodan-axi\config.json` or `~/AppData/Roaming/shodan-axi/config.json`.
 `SHODAN_AXI_CONFIG` overrides the path and `SHODAN_AXI_PROFILE` selects a profile; command-specific `--config` and `--profile` take precedence.
 Profiles reference an environment variable or private absolute file containing the API key.
+A profile may set `showSecrets: true` to show the notifier arguments Shodan returns.
 
 ## Commands
 
@@ -210,6 +220,10 @@ Plans and the default `writes.log` journal live under `shodan-axi` in the absolu
 `SHODAN_AXI_WRITE_LOG` selects a private absolute journal path instead.
 Without collection, scan execution returns `submitted` with a scan ID and unknown completion, or `OUTCOME_UNKNOWN` when the submission cannot be confirmed.
 Other write execution lists every step as `verified`, `acknowledged-unverified`, `failed`, or `not-attempted`.
+A definite HTTP 401 or 403 to the first write step returns `REFUSED` with `changed: false` and the vendor's redacted first reason line, because nothing was changed, only when the reply is Shodan's own JSON error object.
+A plain-text or HTML reply, such as a proxy page, stays `OUTCOME_UNKNOWN` with its read-before-retrying recovery.
+A refusal after an earlier step, a lost answer or a 5xx answer stays `OUTCOME_UNKNOWN`.
+A write that fails before its request is handed to the network returns `NOT_SENT` with `changed: false` and is journaled as `not-sent`.
 For those writes, definitively acknowledged mutations without a readback contract are journaled as `acknowledged-unverified` and allow ordered execution to continue; failed or ambiguous writes and failed or contradictory readbacks stop subsequent steps.
 Notifier creation and updates use a private absolute `--body-file` containing JSON with an `args` object; creation also requires a provider.
 `alert clear` previews a fixed snapshot of alerts to remove.
@@ -217,6 +231,7 @@ Notifier creation and updates use a private absolute `--body-file` containing JS
 `alert import <absolute-path>` accepts a private JSON array or JSONL file, optionally gzip-compressed, and previews ordered notifier creation, alert creation, trigger, ignore and notifier attachment steps.
 See [the generated command inventory](command-inventory.json) for command arguments, flags, operation grants and public output schemas for free reads.
 Those reads omit unknown vendor fields, including provider-issued credential fields, in both hosted and native output.
+The one exception is notifier `args` in `notifier list` and `notifier get`, which appear only when `showSecrets` is on.
 GeoNet contacts `https://geonet.shodan.io` independently of profile configuration.
 Streams use the selected profile's `streamOrigin`, defaulting to `https://stream.shodan.io`; other native network commands use the configured Shodan origin or their service-specific endpoints.
 Offline verification uses controlled fakes; live mutations and active probes require the owner's separate per-action approval.

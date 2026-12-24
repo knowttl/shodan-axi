@@ -98,6 +98,10 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
       }
       if (mode === 'scan-poll-failure' && url.pathname === '/shodan/scan/scan-a' && calls.filter(call => call.path === url.pathname).length > 1) { response.writeHead(503); response.end('{}'); return }
       if (mode === 'denied') { response.writeHead(403); response.end('{"error":"denied"}'); return }
+      if (request.method !== 'GET' && mode === 'write-denied-text') { response.writeHead(401); response.end('\nAccess denied for fake-secret\nsecond line'); return }
+      if (request.method !== 'GET' && mode === 'write-5xx') { response.writeHead(503); response.end('{"error":"busy"}'); return }
+      if (request.method !== 'GET' && mode === 'write-denied-html') { response.writeHead(403); response.end('<html><body>denied</body></html>'); return }
+      if (request.method !== 'GET' && mode === 'second-write-denied' && calls.filter(call => call.method !== 'GET').length > 1) { response.writeHead(403); response.end('{"error":"denied"}'); return }
       if (mode === 'redirect') { response.writeHead(301, { location: 'https://invalid.example/' }); response.end(); return }
       if (mode === 'malformed') { response.end('{broken'); return }
       if (mode === 'timeout') { request.socket.destroy(); return }
@@ -108,6 +112,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
         for await (const chunk of request) chunks.push(chunk)
         const input = Buffer.concat(chunks).toString()
         calls.at(-1)!.body = input
+        if (mode === 'echo-notifier' && url.pathname === '/notifier') { response.writeHead(400); response.end(JSON.stringify({ error: `Invalid notifier url ${new URLSearchParams(input).get('url')} in ${input.length}x${new URLSearchParams(input).get('url')}` })); return }
         if (request.method === 'POST' && ['/shodan/scan', '/shodan/scan/internet'].includes(url.pathname)) {
           if (mode === 'lost-write') { request.socket.destroy(); return }
           if (mode === 'scan-rejected') { response.end('{"id":"scan-a","count":2,"credits_left":98,"error":"rejected"}'); return }

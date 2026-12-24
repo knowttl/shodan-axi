@@ -10,8 +10,8 @@ const origin = z.string().refine(value => {
   try { const url = new URL(value); return url.protocol === 'https:' && url.origin === value && !url.username && !url.password } catch { return false }
 })
 const profile = z.discriminatedUnion('auth', [
-  z.strictObject({ auth: z.literal('api-key'), origin: origin.default('https://api.shodan.io'), streamOrigin: origin.optional(), apiKey: ref.default({ env: 'SHODAN_AXI_API_KEY' }) }),
-  z.strictObject({ auth: z.literal('none'), origin: origin.default('https://api.shodan.io'), streamOrigin: origin.optional() }),
+  z.strictObject({ auth: z.literal('api-key'), origin: origin.default('https://api.shodan.io'), streamOrigin: origin.optional(), apiKey: ref.default({ env: 'SHODAN_AXI_API_KEY' }), showSecrets: z.boolean().optional() }),
+  z.strictObject({ auth: z.literal('none'), origin: origin.default('https://api.shodan.io'), streamOrigin: origin.optional(), showSecrets: z.boolean().optional() }),
 ])
 const name = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/)
 const envelope = z.strictObject({ version: z.literal(1), defaultProfile: name.optional(), profiles: z.record(name, profile) })
@@ -64,6 +64,22 @@ export async function select(path: string, requested?: string): Promise<Selectio
   const value = config.profiles[chosen]
   if (!value) throw new ToolError('PROFILE_NOT_FOUND', 'Selected profile was not found', 'Run profile list to see available profiles')
   return { name: chosen, source: 'file', profile: value }
+}
+
+/** An empty switch is unset, and an invalid one stops every command before it runs. */
+export function validateSwitches(): void {
+  for (const name of ['SHODAN_AXI_READ_ONLY', 'SHODAN_AXI_SHOW_SECRETS']) {
+    const setting = process.env[name]
+    if (setting !== undefined && setting !== '' && !/^(true|false|1|0)$/i.test(setting)) throw new ToolError('CONFIG_INVALID', `${name} must be true, false, 1 or 0`, 'Unset it or set it to true or false')
+  }
+}
+
+export function showsSecrets(selection: Selection): boolean {
+  const setting = process.env.SHODAN_AXI_SHOW_SECRETS
+  if (setting === undefined || setting === '') return selection.profile.showSecrets === true
+  if (/^(true|1)$/i.test(setting)) return true
+  if (/^(false|0)$/i.test(setting)) return false
+  throw new ToolError('CONFIG_INVALID', 'SHODAN_AXI_SHOW_SECRETS must be true, false, 1 or 0', 'Unset it or set it to true or false')
 }
 
 export async function secret(selection: Selection): Promise<string> {

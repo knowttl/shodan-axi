@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { readFile } from 'node:fs/promises'
 import { sep } from 'node:path'
 import { z } from 'zod'
-import { configPath, putProfile, readConfig, secret, select } from './credentials.js'
+import { configPath, putProfile, readConfig, secret, select, showsSecrets, validateSwitches } from './credentials.js'
 import { alertEvidence, validateAlertEvidence } from './alert-evidence.js'
 import { listData, storageOrigins, validateDataList } from './bulk.js'
 import { alertExportDraft, exportDraft, exportSearch } from './bulk-export.js'
@@ -39,6 +39,7 @@ export async function main(args: string[]): Promise<void> {
   let key = ''
   let json = args.includes('--json')
   try {
+    validateSwitches()
     const flags = new Map<string, string | boolean>()
     const words: string[] = []
     const aliases: Record<string, string> = { '-6': '--ipv6', '-H': '--history', '-T': '--type', '-D': '--details', '-S': '--save', '-O': '--filename', '-f': '--filters' }
@@ -177,7 +178,7 @@ export async function main(args: string[]): Promise<void> {
         key = await secret(selection)
         return { selection, key }
       })
-      if (typeof result === 'object' && result !== null && 'status' in result && (result.status === 'OUTCOME_UNKNOWN' || result.status === 'READBACK_UNVERIFIED')) process.exitCode = 1
+      if (typeof result === 'object' && result !== null && 'status' in result && ['OUTCOME_UNKNOWN', 'READBACK_UNVERIFIED', 'REFUSED', 'NOT_SENT'].includes(String(result.status))) process.exitCode = 1
       output(clean(result, key), json)
       return
     }
@@ -188,7 +189,7 @@ export async function main(args: string[]): Promise<void> {
           argument: investigation.operation.argument ?? null, flags: investigation.operation.flags ?? [],
           defaults: { page: 1, maxPages: 1, maxRequests: 1, maxBytes: 1048576, timeoutMs: 30000, queryCreditBudget: 0 },
           example: `shodan-axi ${investigation.operation.command}${investigation.operation.argument ? ` <${investigation.operation.argument}>` : ''}${investigation.operation.cost === 'none' ? '' : ` --allow-operation ${investigation.operation.id} --query-credit-budget 1`}${investigation.operation.cost === 'unknown' ? ' --accept-unknown-cost --max-requests 1' : ''}`,
-          help: 'Use explicit request and credit budgets when required.' }, json)
+          help: `Use explicit request and credit budgets when required.${['OP-025', 'OP-029'].includes(investigation.operation.id) ? ' Notifier arguments stay hidden unless the profile sets showSecrets: true or SHODAN_AXI_SHOW_SECRETS=1 is set.' : ''}` }, json)
         return
       }
       if (investigation.operation.id === 'OP-059') {
@@ -197,6 +198,7 @@ export async function main(args: string[]): Promise<void> {
         output(result, json); return
       }
       const chosen = await select(configPath(option('--config')), option('--profile'))
+      investigation.showSecrets = showsSecrets(chosen)
       key = await secret(chosen)
       if (investigation.operation.cost !== 'none') {
         const summary = clean({ operation: investigation.operation.id, query: investigation.argument ?? null, maxPages: investigation.maxPages,

@@ -7,9 +7,9 @@ import { isIP } from 'node:net'
 import { gunzipSync } from 'node:zlib'
 import { z } from 'zod'
 import type { Selection } from './credentials.js'
-import { ToolError } from './errors.js'
+import { ToolError, UpstreamError } from './errors.js'
 import { appendPrivate, readPrivate, readPrivateBytes, writePrivate } from './private-file.js'
-import { clean } from './redact.js'
+import { clean, clip } from './redact.js'
 import { requestJson } from './vendor.js'
 import { windowsAcl } from './windows-acl.js'
 
@@ -335,6 +335,19 @@ export async function confirmedWrite(words: string[], flags: Flags, credentials:
   return mutate(selectedDraft, flags, selection, key, owner)
 }
 
+// Notifier values the caller sent stay hidden as whole words in this write's error, whatever the secrets switch says.
+function hideSent(error: unknown, step: Step): unknown {
+  if (!(error instanceof ToolError) || !['OP-027', 'OP-030'].includes(step.operation) || !step.body) return error
+  const sent = [...new Set([...new URLSearchParams(step.body)].filter(([name, item]) => !['provider', 'description'].includes(name) && item !== '').map(([, item]) => item))].sort((a, b) => b.length - a.length)
+  const hide = (text: string): string => sent.reduce((value, item) => value.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'gu'), '[REDACTED]'), text)
+  return error instanceof UpstreamError ? new UpstreamError(error.code, hide(error.message), error.help, error.retryAfterSeconds, error.status, hide(error.reason), error.vendorShaped) : new ToolError(error.code, hide(error.message), error.help, error.retryAfterSeconds)
+}
+
+function refusalReason(error: UpstreamError): string {
+  const line = error.reason.split('\n').map(text => text.trim()).find(Boolean) ?? ''
+  return line && !/^<(?:!doctype|html)/i.test(line) ? clip(line, 300) : `HTTP ${error.status}`
+}
+
 export async function mutate(draft: Draft, flags: Flags, selection: Selection, key: string, owner?: string): Promise<unknown> {
   const granted = value(flags, '--allow-operation')?.split(',') ?? []
   const scan = draft.command.startsWith('scan ')
@@ -381,9 +394,10 @@ export async function mutate(draft: Draft, flags: Flags, selection: Selection, k
     })
     const step = { ...original, path: resolve(original.path, true), target: ['OP-013', 'OP-027'].includes(original.operation) ? original.target : resolve(original.target, false), readback: resolve(original.readback, true) }
     await appendPrivate(log, `${JSON.stringify(clean({ token, operation: step.operation, target: step.target, phase: 'intent', at: Date.now() }, key))}\n`)
+    let handed = false
     try {
       const sentAt = Date.now()
-      const response = await requestJson(selection.profile.origin, step.path, key, {}, 1024 * 1024, 30000, false, undefined, { method: step.method, ...(step.body === undefined ? {} : { body: step.body }), ...(step.contentType === undefined ? {} : { contentType: step.contentType }) })
+      const response = await requestJson(selection.profile.origin, step.path, key, {}, 1024 * 1024, 30000, false, undefined, { method: step.method, ...(step.body === undefined ? {} : { body: step.body }), ...(step.contentType === undefined ? {} : { contentType: step.contentType }), sent: () => { handed = true } })
       if (step.operation === 'OP-009' || step.operation === 'OP-010') {
         const schema = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/), count: z.number().int().nonnegative().optional(), credits_left: z.number().nonnegative().optional(), success: z.boolean().optional(), error: z.unknown().optional() })
         const parsedScan = schema.safeParse(response)
@@ -447,10 +461,18 @@ export async function mutate(draft: Draft, flags: Flags, selection: Selection, k
         const unsent = draft.steps.slice(results.length).map(next => ({ operation: next.operation, target: next.target, status: 'not-attempted' }))
         return { status: 'READBACK_UNVERIFIED', completed: results, unsent, steps: [...results, ...unsent] }
       }
-    } catch (error) {
+    } catch (caught) {
+      const error = hideSent(caught, step)
+      const unsent = draft.steps.slice(results.length + 1).map(next => ({ operation: next.operation, target: next.target, status: 'not-attempted' }))
+      // Only Shodan's own JSON error shape proves the refusal; a proxy page keeps the check-the-result help.
+      const refused = handed && results.length === 0 && error instanceof UpstreamError && error.vendorShaped && (error.status === 401 || error.status === 403)
+      if (!handed || refused) {
+        const outcome = { operation: step.operation, target: step.target, status: refused ? 'refused' : 'not-sent', changed: false, ...(error instanceof UpstreamError ? { upstreamStatus: error.status } : {}), reason: error instanceof UpstreamError ? refusalReason(error) : error instanceof ToolError ? error.message : 'The request failed before it was sent' }
+        await appendPrivate(log, `${JSON.stringify(clean({ token, ...outcome, phase: 'result', at: Date.now() }, key))}\n`)
+        return { status: refused ? 'REFUSED' : 'NOT_SENT', completed: results, [refused ? 'refused' : 'notSent']: outcome, unsent, steps: [...results, outcome, ...unsent] }
+      }
       const outcome = { operation: step.operation, target: step.target, status: 'failed', ...(error instanceof ToolError ? { vendorError: { code: error.code, message: error.message } } : {}), recovery: `Read ${step.readback} before retrying` }
       await appendPrivate(log, `${JSON.stringify(clean({ token, ...outcome, phase: 'result', at: Date.now() }, key))}\n`)
-      const unsent = draft.steps.slice(results.length + 1).map(next => ({ operation: next.operation, target: next.target, status: 'not-attempted' }))
       return { status: 'OUTCOME_UNKNOWN', completed: results, uncertain: outcome, unsent, steps: [...results, outcome, ...unsent] }
     }
   }

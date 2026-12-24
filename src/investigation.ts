@@ -9,10 +9,10 @@ import { ToolError } from './errors.js'
 import { clean } from './redact.js'
 import { requestJson } from './vendor.js'
 import { windowsAcl } from './windows-acl.js'
-import { scanListItem, scanJob, banner, host, count, tokenized, internetdb, protocols, headers, alert, trigger, notifier, providers, organization, directoryQuery, directoryTag, facets as publicFacets } from './contracts.js'
+import { scanListItem, scanJob, banner, host, count, tokenized, internetdb, protocols, headers, alert, trigger, notifier, notifierWithArgs, providers, organization, directoryQuery, directoryTag, facets as publicFacets } from './contracts.js'
 
 export type Flags = Map<string, string | boolean>
-export type Investigation = { operation: ReadOperation; argument?: string; flags: Flags; maxRequests: number; queryBudget: number; maxPages: number; maxBytes: number; timeout: number }
+export type Investigation = { operation: ReadOperation; argument?: string; flags: Flags; maxRequests: number; queryBudget: number; maxPages: number; maxBytes: number; timeout: number; showSecrets?: boolean }
 
 const commonFlags = ['--json', '--output', '--help', '--config', '--profile', '--max-requests', '--max-bytes', '--timeout']
 const value = (flags: Flags, name: string): string | undefined => { const item = flags.get(name); return typeof item === 'string' ? item : undefined }
@@ -87,6 +87,18 @@ const searchBanner = z.object({ ip_str: z.string(), port: z.number().int(), tran
   metadata: z.object({ truncated: z.array(z.string()).optional() }).passthrough().optional() }).passthrough()
 const search = z.object({ total: z.number().int().nonnegative(), matches: z.array(searchBanner) }).passthrough()
 const domain = z.object({ domain: z.string(), data: z.array(z.object({ type: z.string(), value: z.string() }).passthrough()), more: z.boolean() }).passthrough()
+
+const primitive = (item: unknown): boolean => item === null || ['string', 'number', 'boolean'].includes(typeof item)
+const withArgs = (row: unknown): unknown => {
+  if (!row || typeof row !== 'object' || !('args' in row)) return row
+  const args = row.args && typeof row.args === 'object' && !Array.isArray(row.args) ? Object.fromEntries(Object.entries(row.args).filter(([, item]) => primitive(item))) : undefined
+  return { ...row, args }
+}
+function shownArgs(raw: unknown, show?: boolean): unknown {
+  if (!show) return raw
+  if (raw && typeof raw === 'object' && 'matches' in raw && Array.isArray(raw.matches)) return { ...raw, matches: raw.matches.map(withArgs) }
+  return withArgs(raw)
+}
 
 function parse<T>(schema: z.ZodType<T>, raw: unknown): T {
   const result = schema.safeParse(raw)
@@ -233,12 +245,12 @@ export async function investigate(plan: Investigation, origin: string | undefine
     return { items, count: items.length }
   }
   if (operation.id === 'OP-025') {
-    const result = parse(z.object({ matches: z.array(notifier), total: z.number().int().nonnegative() }), raw)
+    const result = parse(z.object({ matches: z.array(plan.showSecrets ? notifierWithArgs : notifier), total: z.number().int().nonnegative() }), shownArgs(raw, plan.showSecrets))
     return { items: result.matches, total: result.total, count: result.matches.length }
   }
   if (operation.id === 'OP-026') return parse(providers, raw)
   if (operation.id === 'OP-029') {
-    const result = parse(notifier, raw)
+    const result = parse(plan.showSecrets ? notifierWithArgs : notifier, shownArgs(raw, plan.showSecrets))
     if (result.id !== argument) throw new ToolError('INVALID_RESPONSE', 'Notifier does not match the selection', 'Retry the selected notifier')
     return result
   }
