@@ -133,6 +133,7 @@ Unless `showSecrets` is on, it also keeps the rest of the 0.1.2 output rules, an
 - Everything 0.1.2 hid stays hidden, including every field of a stream event with a secret name, whatever its value.
 - A refused or failed write reports only its status, so no text from Shodan reaches the output or the journal.
 - Notifier help and notices do not mention the `showSecrets` setting.
+  This covers help and notices only: the text that `skill` prints is the same everywhere and still names it.
 
 Ordinary hosted command dispatch admits free reads and credit-budgeted `search` and `domain`, and refuses `doctor` and all writes before retrieving credentials; unknown-cost reads and saved files are available through the native CLI.
 Artium serves approved writes, `scan submit`, `scan internet` and downloads through dedicated owner-session routes instead of ordinary dispatch.

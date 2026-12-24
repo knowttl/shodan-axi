@@ -39,10 +39,12 @@ const selectors = [
 export type StreamDraft = { operation: string; path: string; query?: string; limit: number; maxBytes: number; timeout: number; idleTimeout: number; follow: boolean; fields?: string[]; separator?: string; color?: boolean; quiet?: boolean; storage?: { directory: string; maxFileBytes: number; retention: number; level: number }; radar?: { filename?: string } }
 export type StreamObserver = {
   ready(): Promise<void>
-  event(value: unknown): Promise<void>
   loss(discarded: number): Promise<void>
   control(stop: () => void, extend: (deadlineMs: number) => boolean): void
-}
+} & ({ event(value: unknown): Promise<void>; uncleanedEvent?: never } | {
+  /** Gets the event as Shodan sent it, own key included, so the receiver must hide every secret before it passes the event on. */
+  uncleanedEvent(value: unknown): Promise<void>; event?: never
+})
 
 export function streamDraft(words: string[], flags: Flags): StreamDraft {
   const radar = words[0] === 'radar'
@@ -164,7 +166,10 @@ async function readStream(draft: StreamDraft, origin: string, key: string, textO
         }
         return [field, current ?? null]
       })) : event
-      if (observer && !draft.quiet) await observer.event(result.data)
+      if (observer && !draft.quiet) {
+        if (observer.uncleanedEvent) await observer.uncleanedEvent(result.data)
+        else await observer.event(selected)
+      }
       else if (storage) {
         try { await storage.write(event) } catch { throw storageFailure() }
         if (!draft.quiet) process.stdout.write(`${JSON.stringify({ event: selected })}\n`)

@@ -50,6 +50,20 @@ for (const mode of ['scan-collect', 'scan-collect-cleanup-failed']) test(`target
   })
 })
 
+test('a saved scan file and the output hide the own key when the stream echoes it, hosted or not', { timeout: 60000 }, async () => {
+  await withInvestigation(async ({ root, run, setMode }) => {
+    setMode('scan-collect-echo')
+    for (const [name, env] of Object.entries({ direct: {}, hosted: { SHODAN_AXI_HOSTED: '1' }, show: { SHODAN_AXI_HOSTED: '1', SHODAN_AXI_SHOW_SECRETS: '1' } })) {
+      const filename = join(root, `${name}.json.gz`); const command = [...args, '--filename', filename]
+      const preview = await run(command, env)
+      const result = await run([...command, '--execute', '--confirm', preview.body.token], env)
+      const saved = gunzipSync(await readFile(filename)).toString().trim().split('\n').map((line: string) => JSON.parse(line))
+      assert.deepEqual(saved.map((event: { data: string }) => event.data), ['synthetic [REDACTED] [REDACTED]Q=', 'synthetic [REDACTED] [REDACTED]Q='], name)
+      assert.deepEqual(result.body.events, saved)
+    }
+  })
+})
+
 test('internet scan quiet submits once and collection requires the port stream grant', { timeout: 30000 }, async () => {
   await withInvestigation(async ({ run, calls, setMode }) => {
     setMode('scan-collect')

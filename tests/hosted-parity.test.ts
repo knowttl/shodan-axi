@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { withInvestigation } from './investigation-fixture.ts'
 import * as current from '../dist/redact.js'
 import { noteSwitch } from '../dist/hosted.js'
@@ -117,7 +118,7 @@ test('a hosted stream event hides every secret-named field and a JWT that holds 
   await withInvestigation(async ({ runHosted, launchWorker, setStreamRecord }) => {
     const bounds = { limit: 1, maxBytes: 10000, timeout: 5000, idleTimeout: 3000 }
     const args = ['threatnet', 'events', '--allow-operation', 'OP-067', '--accept-unknown-cost', '--limit', '1', '--max-bytes', '10000', '--timeout', '5000', '--idle-timeout', '3000']
-    setStreamRecord({ text: `see ${jwt} now`, next_token: 'VENDORNEXT', token_count: 7, has_password: true, key: null, note: 5 })
+    setStreamRecord({ text: `see ${jwt} and fake-secret now`, next_token: 'VENDORNEXT', token_count: 7, has_password: true, key: null, note: 5 })
     const shown = { next_token: 'VENDORNEXT', token_count: 7, has_password: true, key: null }
     const hidden = { next_token: '[REDACTED]', token_count: '[REDACTED]', has_password: '[REDACTED]', key: '[REDACTED]' }
     for (const [overrides, fields] of [[HOSTED, hidden], [HIDING, hidden], [{}, shown], [FULL, shown]] as const) {
@@ -125,7 +126,7 @@ test('a hosted stream event hides every secret-named field and a JWT that holds 
       const worker = launchWorker({ overrides })
       worker.send({ version: 1, type: 'start', requestId: 'start-1', admission: 'synthetic-host-admission-binding-01', operation: 'OP-067', selector: null, bounds, confirmation: preview.body.token })
       assert.equal((await worker.next()).type, 'ready')
-      assert.deepEqual((await worker.next()).event, { text: 'see [REDACTED] now', ...fields, note: 5 })
+      assert.deepEqual((await worker.next()).event, { text: 'see [REDACTED] and [REDACTED] now', ...fields, note: 5 })
       await worker.closed
     }
   })
@@ -164,8 +165,8 @@ function sample() {
 type Rules = Pick<typeof current, 'clean' | 'cleanUpstream'>
 const paths: Record<string, (rules: Rules, made: ReturnType<typeof sample>) => unknown> = {
   output: ({ clean }, { text, fields, key }) => clean({ text, fields }, key),
-  error: (rules, { text, key }) => rules.clean({ message: `failed: ${String(rules === current ? rules.cleanUpstream(text, key) : rules.cleanUpstream(rules.clean(text, key)))}` }, key),
-  event: (rules, { fields, key }) => rules === current ? rules.cleanUpstream(fields, key) : rules.cleanUpstream(rules.clean(fields, key)),
+  error: (rules, { text, key }) => rules.clean({ message: `failed: ${String(rules === current ? rules.cleanUpstream(text, key) : rules.cleanUpstream(rules.clean(text, key), ''))}` }, key),
+  event: (rules, { fields, key }) => rules === current ? rules.cleanUpstream(fields, key) : rules.cleanUpstream(rules.clean(fields, key), ''),
 }
 const count = (text: string, part: string): number => text.split(part).length - 1
 
@@ -195,14 +196,22 @@ for (const [name, released, hosted, show] of [['0.1.2 in a hosted run', first, '
   })
 }
 
-test('hosted hiding stays linear on hostile text', () => {
+// The sizes grow step by step, so a rule that is not linear fails on a small text instead of running for hours on a large one.
+test('hosted hiding stays linear on hostile text', { timeout: 60000 }, async () => {
   const saved = process.env.SHODAN_AXI_HOSTED; process.env.SHODAN_AXI_HOSTED = '1'
   try {
     const key = 'a'.repeat(32)
-    const spent = (text: string): number => Math.min(...[1, 2, 3].map(() => { const { user } = process.cpuUsage(); current.cleanUpstream(text, key); return process.cpuUsage().user - user }))
+    const spent = (text: string): number => { const { user } = process.cpuUsage(); current.cleanUpstream(text, key); return process.cpuUsage().user - user }
     for (const [name, unit] of Object.entries({ blocks: '-----BEGIN A-----', dashes: `-----BEGIN A${'-'.repeat(250)}`, ends: '-----END A-----END A', tokens: 'eyJa.', run: '-eyJ', key: 'a', signature: '?sig=', percent: '%61%' })) {
-      const once = spent(unit.repeat(100_000 / unit.length)); const more = spent(unit.repeat(400_000 / unit.length))
-      assert.ok(more < Math.max(once, 20_000) * 10, `${name}: ${once} and ${more} microseconds`)
+      let before = 0
+      for (const size of [1_600, 6_400, 25_600, 102_400, 409_600]) {
+        await setImmediate()
+        const text = unit.repeat(size / unit.length); const limit = Math.max(before, 20_000) * 10
+        let now = spent(text)
+        for (let again = 0; again < 2 && now < limit * 4; again++) now = Math.min(now, spent(text))
+        assert.ok(now < limit, `${name}: ${before} and then ${now} microseconds for ${size} characters`)
+        before = now
+      }
     }
   } finally { if (saved === undefined) delete process.env.SHODAN_AXI_HOSTED; else process.env.SHODAN_AXI_HOSTED = saved }
 })

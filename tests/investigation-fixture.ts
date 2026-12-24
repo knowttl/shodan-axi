@@ -66,7 +66,7 @@ export async function withInvestigation(check: (fixture: InvestigationFixture) =
       calls.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams) })
       if (vendorFailure && !(vendorFailure.writesOnly && request.method === 'GET')) { response.writeHead(vendorFailure.status, vendorFailure.headers); response.end(vendorFailure.body ?? JSON.stringify({ error: vendorFailure.reason })); return }
       if (mode.startsWith('scan-collect') && request.method === 'GET' && (url.pathname === '/shodan/alert/alert-new' || url.pathname === '/shodan/ports/443')) {
-        const service = (id: string, ip: string, port: number, transport: string) => ({ _shodan: { id }, ip_str: ip, port, transport, timestamp: '2026-01-01', data: 'synthetic' })
+        const service = (id: string, ip: string, port: number, transport: string) => ({ _shodan: { id }, ip_str: ip, port, transport, timestamp: '2026-01-01', data: mode === 'scan-collect-echo' ? `synthetic fake-secret ${Buffer.from('fake-secret').toString('base64')}` : 'synthetic' })
         const first = service('banner-a', '192.0.2.7', 443, 'tcp')
         response.writeHead(200, { 'content-type': 'application/json' }); response.flushHeaders()
         response.end([first, service('banner-b', '192.0.2.7', 53, 'udp'), first, service('banner-other', '192.0.2.8', 80, 'tcp')].map(value => `${JSON.stringify(value)}\n`).join('')); return

@@ -226,7 +226,7 @@ const hiddenField = (field: string, item: unknown): boolean => {
 }
 
 /** Text and fields from Shodan with the own key, private key blocks, tokens, signatures and secret fields hidden. */
-export function cleanUpstream(value: unknown, key = ''): unknown {
+export function cleanUpstream(value: unknown, key: string): unknown {
   const former = formerRules()
   if (typeof value === 'string') return hide(value, [...keyForms(key).map(form => formRule(form, 1)), ...patterns], [...keyForms(key).map(form => formRule(form)), ...patterns], former ? formerOrder(key) : [])
   if (Array.isArray(value)) return value.map(item => cleanUpstream(item, key))

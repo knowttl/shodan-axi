@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clean, cleanUpstream, clip, keyForms } from '../dist/redact.js'
+import { clean, cleanUpstream, clip, hideWords, keyForms } from '../dist/redact.js'
 
 const key = 'Synthetic+Key/Value=42abcdefXYZ'
 const earlier = (text: string): string => text
@@ -39,15 +39,15 @@ test('private key and JWT redaction matches the earlier patterns on random text'
   const next = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed >>> 16 }
   for (let round = 0; round < 5000; round++) {
     const text = Array.from({ length: next() % 30 }, () => pieces[next() % pieces.length]).join('')
-    assert.equal(cleanUpstream(text), earlier(text), JSON.stringify(text))
+    assert.equal(cleanUpstream(text, ''), earlier(text), JSON.stringify(text))
   }
-  assert.equal(cleanUpstream('-----BEGIN A----------BEGIN B-----x-----END B-----'), '-----BEGIN A-----[REDACTED]')
+  assert.equal(cleanUpstream('-----BEGIN A----------BEGIN B-----x-----END B-----', ''), '-----BEGIN A-----[REDACTED]')
 })
 
 test('private key and JWT redaction stays linear on hostile input', () => {
   for (const text of ['-----BEGIN A-----\n'.repeat(20000), Array.from({ length: 20000 }, (_, index) => `-----BEGIN L${index}-----`).join(''), 'eyJ'.repeat(100000), '-eyJ'.repeat(50000), `eyJ${'a-'.repeat(100000)}`, `${'eyJa.'.repeat(50000)}`]) {
     const started = performance.now()
-    cleanUpstream(text)
+    cleanUpstream(text, '')
     assert.ok(performance.now() - started < 1000, `${text.slice(0, 20)} took too long`)
   }
 })
@@ -74,7 +74,7 @@ test('percent escapes of the own key match in lower, upper and mixed case, also 
 })
 
 test('numbers are hidden only under a real secret name and a boolean or null never is', () => {
-  assert.deepEqual(cleanUpstream({ has_password: true, token_count: 3, max_tokens: 5, api_key: 12, token: true, client_secret: false, secret: null, password: 'x', note: 'ok' }),
+  assert.deepEqual(cleanUpstream({ has_password: true, token_count: 3, max_tokens: 5, api_key: 12, token: true, client_secret: false, secret: null, password: 'x', note: 'ok' }, ''),
     { has_password: true, token_count: 3, max_tokens: 5, api_key: '[REDACTED]', token: true, client_secret: false, secret: null, password: '[REDACTED]', note: 'ok' })
 })
 
@@ -91,12 +91,24 @@ test('the own key is hidden with an escaped slash and in its RFC 3986 percent fo
 
 test('a describing word clears only the secret word it stands before', () => {
   const hidden = { next_token_secret: 's1', has_password_hash: 's2', secret_next_token: 's3', use_token_password: 's4', nextTokenSecret: 's5', page_token_api_key: 's6' }
-  assert.deepEqual(cleanUpstream(hidden), Object.fromEntries(Object.keys(hidden).map(name => [name, '[REDACTED]'])))
+  assert.deepEqual(cleanUpstream(hidden, ''), Object.fromEntries(Object.keys(hidden).map(name => [name, '[REDACTED]'])))
   const readable = { nextToken: 'n1', next_page_token: 'n2', 'sync-token': 'n3', total_tokens: 'n4', result_next_token: 'n5' }
-  assert.deepEqual(cleanUpstream(readable), readable)
+  assert.deepEqual(cleanUpstream(readable, ''), readable)
 })
 
 test('describing words before the secret word keep a field readable', () => {
-  assert.deepEqual(cleanUpstream({ next_token: 'n1', prev_token: 'p1', sync_token: 's1', has_password: 'yes', token: 't1', db_password: 'd1' }),
+  assert.deepEqual(cleanUpstream({ next_token: 'n1', prev_token: 'p1', sync_token: 's1', has_password: 'yes', token: 't1', db_password: 'd1' }, ''),
     { next_token: 'n1', prev_token: 'p1', sync_token: 's1', has_password: 'yes', token: '[REDACTED]', db_password: '[REDACTED]' })
+})
+
+test('places where the own key overlaps itself are hidden to the last character', () => {
+  for (const hide of [clean, cleanUpstream]) {
+    assert.equal(hide('see abcabcabcabcabc now', 'abcabcabcabc'), 'see [REDACTED] now')
+    assert.equal(hide('see a+b+a+b+a now', 'a+b+a'), 'see [REDACTED] now')
+  }
+})
+
+test('a sent value that becomes a whole word only once the value before it is hidden is hidden too', () => {
+  assert.equal(hideWords('Invalid webhook-tail', ['webhook', '-tail']), 'Invalid [REDACTED][REDACTED]')
+  assert.equal(hideWords('Invalid webhooks-tail', ['webhook', '-tail']), 'Invalid webhooks-tail')
 })
